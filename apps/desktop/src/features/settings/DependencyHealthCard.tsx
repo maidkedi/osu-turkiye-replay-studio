@@ -199,18 +199,18 @@ export function DependencyHealthCard() {
           </div>
 
           {/* Oyuncu kartı tarayıcısı (chrome-headless-shell) */}
-          <div className="rounded-md border border-[#1F2937] bg-[#0B0E14] p-3">
+          <div className="rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Terminal className="h-3.5 w-3.5 text-amber-400" />
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#E9E4DA]">
+                <Terminal className="h-3.5 w-3.5 text-[#E5A93B]" />
                 Kart tarayıcısı
               </span>
               <StatusBadge ok={Boolean(status?.chrome?.installed)} label={status?.chrome?.installed ? "Hazır" : "Eksik"} />
             </div>
-            <p className="truncate font-mono text-[11px] text-slate-400" title={status?.chrome?.binaryPath}>
+            <p className="truncate font-mono text-[11px] text-[#A6A199]" title={status?.chrome?.binaryPath}>
               {status?.chrome?.binaryPath || "Kurulu değil"}
             </p>
-            <p className="mt-1 text-[10px] text-slate-500">
+            <p className="mt-1 text-[10px] text-[#6F6B64]">
               {status?.chrome?.installed
                 ? `chrome-headless-shell ${status.chrome.version} · oyuncu kartı intro'su`
                 : "Oyuncu kartı için gerekli (pnpm bootstrap)"}

@@ -17,7 +17,7 @@ interface PlayerCardPanelProps {
 }
 
 const inputClass =
-  "h-8 rounded-md border border-[#1F2937] bg-[#0B0E14] px-2 text-xs text-slate-100 focus:border-[#FF66AA]/60 focus:outline-none disabled:opacity-50";
+  "h-8 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2 text-xs text-[#E9E4DA] focus:border-[#E41B42]/60 focus:outline-none disabled:opacity-50";
 
 export function PlayerCardPanel({ hasCardData, onChange }: PlayerCardPanelProps): ReactElement {
   const [opts, setOpts] = useState<PlayerCardOptions>(() => PlayerCardOptionsSchema.parse({}));
@@ -62,31 +62,31 @@ export function PlayerCardPanel({ hasCardData, onChange }: PlayerCardPanelProps)
   const firstNote = opts.start.mode === "first_note";
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-lg border border-[#1F2937] bg-[#0B0E14] p-3">
+    <div className="flex flex-col gap-2.5 rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
       <label className="flex cursor-pointer items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-100">
-          <IdCard className="h-4 w-4 text-[#FF66AA]" />
+        <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#E9E4DA]">
+          <IdCard className="h-4 w-4 text-[#E41B42]" />
           Oyuncu kartı intro'su
         </span>
         <input
           type="checkbox"
           checked={opts.enabled}
           onChange={(e) => update({ enabled: e.target.checked })}
-          className="h-4 w-4 accent-[#FF66AA]"
+          className="h-4 w-4 accent-[#E41B42]"
         />
       </label>
 
       {opts.enabled && !hasCardData && (
-        <p className="flex items-start gap-1.5 text-[11px] text-amber-300">
+        <p className="flex items-start gap-1.5 text-[11px] text-[#E5A93B]">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-none" />
           Bu replay için osu! API profil verisi yok. Kart çizilemez; Ayarlar'dan osu! API bilgilerini girip replay'i yeniden yükleyin.
         </p>
       )}
 
-      <div className={`grid grid-cols-2 gap-x-3 gap-y-2 text-[11px] text-slate-400 ${disabled ? "opacity-50" : ""}`}>
+      <div className={`grid grid-cols-2 gap-x-3 gap-y-2 text-[11px] text-[#A6A199] ${disabled ? "opacity-50" : ""}`}>
         <label className="col-span-2 flex flex-col gap-1">
           <span>
-            Kartın süresi: <span className="font-mono text-slate-200">{opts.durationSec.toFixed(1)} sn</span>
+            Kartın süresi: <span className="font-mono text-[#E9E4DA]">{opts.durationSec.toFixed(1)} sn</span>
           </span>
           <input
             type="range"
@@ -96,7 +96,7 @@ export function PlayerCardPanel({ hasCardData, onChange }: PlayerCardPanelProps)
             value={opts.durationSec}
             disabled={disabled}
             onChange={(e) => update({ durationSec: Number(e.target.value) })}
-            className="accent-[#FF66AA]"
+            className="accent-[#E41B42]"
           />
         </label>
 
@@ -144,7 +144,7 @@ export function PlayerCardPanel({ hasCardData, onChange }: PlayerCardPanelProps)
               checked={opts.danserHoldSec === null}
               disabled={disabled}
               onChange={(e) => update({ danserHoldSec: e.target.checked ? null : opts.durationSec })}
-              className="h-3.5 w-3.5 accent-[#FF66AA]"
+              className="h-3.5 w-3.5 accent-[#E41B42]"
             />
             <span>Otomatik</span>
             <input
@@ -169,7 +169,7 @@ export function PlayerCardPanel({ hasCardData, onChange }: PlayerCardPanelProps)
               checked={opts.cutAfterFirstNoteSec !== null}
               disabled={disabled}
               onChange={(e) => update({ cutAfterFirstNoteSec: e.target.checked ? 30 : null })}
-              className="h-3.5 w-3.5 accent-[#FF66AA]"
+              className="h-3.5 w-3.5 accent-[#E41B42]"
             />
             <input
               type="number"
