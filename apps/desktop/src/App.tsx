@@ -247,6 +247,12 @@ export function App() {
               </span>
             </div>
           </button>
+          <div
+            className="mt-2 truncate px-3 font-mono text-[10px] text-[#6F6B64] tabular-nums"
+            title={`Sürüm ${__APP_VERSION__}`}
+          >
+            v{__APP_VERSION__}
+          </div>
         </div>
       </aside>
 

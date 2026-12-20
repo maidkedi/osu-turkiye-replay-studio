@@ -590,6 +590,7 @@ export function UltraSimpleView({
           <div className="hidden items-center gap-2 sm:flex">
             <img src={osutrLogo} alt="osu!Türkiye" className="h-5 w-5 object-contain" />
             <span className="text-xs font-medium text-[#A6A199]">Aşırı basit mod</span>
+            <span className="text-[11px] text-[#6F6B64]">v{__APP_VERSION__}</span>
           </div>
         </div>
 
