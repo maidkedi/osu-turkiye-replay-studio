@@ -144,7 +144,7 @@ export function DependencyHealthCard() {
           <span>Bağımlılık durumu kontrol ediliyor...</span>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {/* danser-go */}
           <div className="rounded-md border border-[#1F2937] bg-[#0B0E14] p-3">
             <div className="mb-2 flex items-center justify-between">
@@ -195,6 +195,25 @@ export function DependencyHealthCard() {
             </p>
             <p className="mt-1 text-[10px] text-slate-500">
               Süre ve akış analizi
+            </p>
+          </div>
+
+          {/* Oyuncu kartı tarayıcısı (chrome-headless-shell) */}
+          <div className="rounded-md border border-[#1F2937] bg-[#0B0E14] p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                <Terminal className="h-3.5 w-3.5 text-amber-400" />
+                Kart tarayıcısı
+              </span>
+              <StatusBadge ok={Boolean(status?.chrome?.installed)} label={status?.chrome?.installed ? "Hazır" : "Eksik"} />
+            </div>
+            <p className="truncate font-mono text-[11px] text-slate-400" title={status?.chrome?.binaryPath}>
+              {status?.chrome?.binaryPath || "Kurulu değil"}
+            </p>
+            <p className="mt-1 text-[10px] text-slate-500">
+              {status?.chrome?.installed
+                ? `chrome-headless-shell ${status.chrome.version} · oyuncu kartı intro'su`
+                : "Oyuncu kartı için gerekli (pnpm bootstrap)"}
             </p>
           </div>
 

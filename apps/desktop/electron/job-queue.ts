@@ -326,7 +326,9 @@ export class RenderJobQueue {
           profileOverride: payload.profileOverride ?? null,
           ppRulesetMode: payload.ppRulesetMode ?? payload.contextOverride.score.ppRulesetMode ?? "auto",
           platformProfile: payload.platformProfile ?? "auto",
-          danserOverrides: payload.danserOverrides ?? settings.danserProfiles?.solo
+          danserOverrides: payload.danserOverrides ?? settings.danserProfiles?.solo,
+          // Arayüz kart seçeneğini gönderdiyse o; göndermediyse (ör. Aşırı Basit Mod) ayarlardaki varsayılan.
+          playerCard: payload.playerCard ?? settings.playerCardDefaults
         },
         settings,
         assetsRoot: this.assetsRoot,
@@ -351,6 +353,9 @@ export class RenderJobQueue {
         job.manifest = manifest;
         job.finishedAt = new Date().toISOString();
         job.message = "Render tamamlandı";
+        for (const warning of manifest.playerCard?.warnings ?? []) {
+          this.appendLog(job, "warn", "card_intro", `Oyuncu kartı: ${warning}`);
+        }
         this.appendLog(job, "info", "completed", `Çıktı hazır: ${manifest.outputs.finalVideoPath}`);
       }
       this.emitUpdate(job);

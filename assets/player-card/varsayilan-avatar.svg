@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Avatarı olmayan (veya indirilemeyen) oyuncu için yer tutucu. Projenin kendi çizimi. -->
+  <rect width="256" height="256" fill="#3a3d4a"/>
+  <circle cx="128" cy="100" r="46" fill="#8a8fa3"/>
+  <path d="M40 236c8-52 46-82 88-82s80 30 88 82z" fill="#8a8fa3"/>
+</svg>

@@ -2,6 +2,7 @@ import type {
   AppSettings,
   BootstrapStatus,
   PlatformProfile,
+  PlayerCardOptions,
   PpRulesetMode,
   RenderContext,
   RenderJobStage,
@@ -121,6 +122,8 @@ export interface EnqueueJobPayload {
   danserOverrides?: Record<string, unknown>;
   outputDir?: string;
   slug?: string;
+  // Oyuncu kartı intro'su; verilmezse ayarlardaki varsayılan (playerCardDefaults) kullanılır.
+  playerCard?: PlayerCardOptions;
 }
 
 export interface VersusPreviewRequest {

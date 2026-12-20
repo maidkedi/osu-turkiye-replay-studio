@@ -29,6 +29,7 @@ export * from "./osu-db-reader.js";
 export * from "./rosu-pp-202607.js";
 export * from "./osu-api-client.js";
 export * from "./beatmap-locator.js";
+export * from "./player-card-data.js";
 
 export type ResolveReplayStage =
   | "parsing_osr"

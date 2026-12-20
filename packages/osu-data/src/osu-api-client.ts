@@ -5,9 +5,12 @@ import path from "node:path";
 import {
   PlaystyleInputSchema,
   RenderPlayerSchema,
+  type PlayerCardData,
   type PlaystyleInput,
   type RenderPlayer
 } from "@osu-render/contracts";
+import { createHash } from "node:crypto";
+import { extractPlayerCardData } from "./player-card-data.js";
 
 try {
   dns.setDefaultResultOrder("ipv4first");
@@ -184,6 +187,36 @@ function buildFallbackPlayer(
   };
 }
 
+/**
+ * Uzaktaki bir resmi (rozet) önbelleğe indirir; dosya adı adresin özetidir, aynı rozet bir daha
+ * indirilmez. Hata olursa null (kart o rozet için gri kutu çizer).
+ */
+async function cacheRemoteImage(
+  fetchFn: typeof fetch,
+  url: string | null,
+  dir: string,
+  options: OsuApiOptions
+): Promise<string | null> {
+  if (!url || !/^https:\/\//i.test(url)) return null;
+  const ext = (path.extname(new URL(url).pathname).toLowerCase().match(/^\.(png|jpe?g|gif|webp)$/)?.[0]) ?? ".png";
+  const target = path.join(dir, `${createHash("sha1").update(url).digest("hex")}${ext}`);
+  if (await fileExists(target)) return target;
+  try {
+    const response = await fetchFn(url, {
+      method: "GET",
+      signal: createApiSignal(options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS, options.signal)
+    });
+    if (!response.ok) return null;
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length === 0) return null;
+    await mkdir(dir, { recursive: true });
+    await writeFile(target, buffer);
+    return target;
+  } catch {
+    return null;
+  }
+}
+
 export async function resolvePlayerProfile(
   usernameOrId: string,
   options: OsuApiOptions
@@ -313,6 +346,25 @@ export async function resolvePlayerProfile(
       }
     }
 
+    // Oyuncu kartı: aynı cevaptan (ek istek yok). Rozet resimleri avatar gibi önbelleğe iner;
+    // render sırasında internete bağımlı olunmaz.
+    let card: PlayerCardData | undefined;
+    const extracted = extractPlayerCardData(record, "osu");
+    if (extracted) {
+      card = extracted.data;
+      card.badges = await Promise.all(
+        card.badges.map(async (badge, i) => ({
+          ...badge,
+          imagePath: await cacheRemoteImage(
+            fetchFn,
+            extracted.badgeUrls[i],
+            path.join(options.cacheDir, "badges"),
+            options
+          )
+        }))
+      );
+    }
+
     const player: RenderPlayer = {
       userId: id,
       username,
@@ -320,7 +372,8 @@ export async function resolvePlayerProfile(
       countryCode,
       globalRank,
       countryRank,
-      ...(playstyle ? { playstyle } : {})
+      ...(playstyle ? { playstyle } : {}),
+      ...(card ? { card } : {})
     };
 
     return RenderPlayerSchema.parse(player);

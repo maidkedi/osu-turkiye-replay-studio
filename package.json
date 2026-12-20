@@ -22,6 +22,7 @@
     "@osu-render/composer": "workspace:*",
     "@osu-render/contracts": "workspace:*",
     "@osu-render/osu-data": "workspace:*",
+    "@osu-render/player-card": "workspace:*",
     "@osu-render/render-engine": "workspace:*",
     "adm-zip": "^0.6.1",
     "flag-icons": "7.2.3",

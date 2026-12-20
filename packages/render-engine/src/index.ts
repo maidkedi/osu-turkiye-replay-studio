@@ -6,3 +6,5 @@ export * from "./ffmpeg-compositor.js";
 export * from "./ffmpeg-versus-compositor.js";
 export * from "./pipeline.js";
 export * from "./versus-pipeline.js";
+export * from "./intro-sync.js";
+export * from "./player-card-plan.js";

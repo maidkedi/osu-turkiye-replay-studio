@@ -482,3 +482,57 @@ export function calculatePpAndStars(input: PpCalculationInput): PpCalculationRes
     engine: ROSU_PP_ENGINE_ID
   };
 }
+
+// ── İlk nota ve müzik dosyası (oyuncu kartı zamanlaması için) ─────────────
+
+export interface BeatmapAudioTiming {
+  // Haritanın müzik dosyası (.osu'nun klasörüne göre tam yol); yazmıyorsa null.
+  audioPath: string | null;
+  // İlk notanın harita zamanı (ms). osu! notaları zamana göre sıralı yazar; yine de en küçüğü alınır.
+  firstObjectMs: number | null;
+}
+
+/**
+ * .osu içeriğinden [General] AudioFilename ve [HitObjects]'teki ilk notanın zamanını okur.
+ * Not satırı: "x,y,zaman,tip,...". Kart ilk notada çıkacaksa veya video ilk notadan sonra
+ * kesilecekse gerekir.
+ */
+export function parseBeatmapAudioTiming(content: string, osuDir: string): BeatmapAudioTiming {
+  const lines = content.split(/\r?\n/);
+  let section = "";
+  let audioFilename: string | null = null;
+  let firstObjectMs: number | null = null;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line.length === 0 || line.startsWith("//")) continue;
+    const header = line.match(/^\[(.+)\]$/);
+    if (header) {
+      section = header[1];
+      continue;
+    }
+    if (section === "General" && audioFilename === null) {
+      const kv = splitMetadataLine(line);
+      if (kv && kv[0] === "AudioFilename" && kv[1].length > 0) {
+        audioFilename = kv[1];
+      }
+    } else if (section === "HitObjects") {
+      const parts = line.split(",");
+      if (parts.length < 4) continue;
+      const time = Number(parts[2]);
+      if (Number.isFinite(time) && (firstObjectMs === null || time < firstObjectMs)) {
+        firstObjectMs = time;
+      }
+    }
+  }
+
+  return {
+    audioPath: audioFilename ? path.join(osuDir, audioFilename) : null,
+    firstObjectMs
+  };
+}
+
+export async function readBeatmapAudioTiming(osuFilePath: string): Promise<BeatmapAudioTiming> {
+  const content = await readFile(osuFilePath, "utf8");
+  return parseBeatmapAudioTiming(content, path.dirname(osuFilePath));
+}

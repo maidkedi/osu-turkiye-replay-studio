@@ -23,6 +23,18 @@ export interface FfmpegPass2Options {
   cq?: number;
   preset?: string;
   signal?: AbortSignal;
+  // ── Oyuncu kartı (hepsi isteğe bağlı; verilmezse argümanlar eskisiyle birebir aynı) ──
+  // Girdi videosunun başından atılacak süre (danser'ın siyah açılışı). "-ss" girişin önünde:
+  // ffmpeg o noktaya atlar, ayrıca bir kodlama gerekmez. videoDurationSec kırpılmış süredir.
+  inputStartSec?: number;
+  // Kart intro videosu: final videonun startSec. saniyesinde başlar (-itsoffset). Oynanışın hemen
+  // üstüne, HUD/PNG katmanlarının ALTINA bindirilir: kartın arka planı ham danser karelerinden
+  // çizildiği için en üste konsaydı, kart ekrandayken uygulamanın HUD'u kaybolurdu.
+  // Kart opak çizildi (oynanış zaten içinde); bittiğinde (eof_action=pass) oynanış olduğu gibi devam eder.
+  introVideo?: { path: string; startSec: number };
+  // Videoyu atSec'te bitir; son durationSec içinde görüntü ve ses yumuşakça kapanır.
+  // Ses filtrelendiği için kopyalanamaz, AAC olarak yeniden kodlanır.
+  endFade?: { atSec: number; durationSec: number };
 }
 
 export function computeOverlayPosition(
@@ -57,7 +69,11 @@ export function computeOverlayPosition(
 export function buildFfmpegOverlayArgs(
   options: Omit<FfmpegPass2Options, "ffmpegPath" | "signal">
 ): string[] {
-  const args: string[] = ["-hide_banner", "-y", "-i", options.inputVideoPath];
+  const args: string[] = ["-hide_banner", "-y"];
+  if (options.inputStartSec && options.inputStartSec > 0) {
+    args.push("-ss", options.inputStartSec.toFixed(3));
+  }
+  args.push("-i", options.inputVideoPath);
 
   for (const ov of options.overlays) {
     args.push(
@@ -68,10 +84,27 @@ export function buildFfmpegOverlayArgs(
     );
   }
 
-  if (options.overlays.length > 0) {
+  const introInputIndex = options.overlays.length + 1;
+  if (options.introVideo) {
+    if (options.introVideo.startSec > 0) {
+      args.push("-itsoffset", options.introVideo.startSec.toFixed(3));
+    }
+    args.push("-i", options.introVideo.path);
+  }
+  // Overlay zincirinden sonra eklenecek adımlar var mı (kart, kapanış)?
+  const hasTail = Boolean(options.introVideo || options.endFade);
+
+  if (options.overlays.length > 0 || hasTail) {
     const parts: string[] = [];
 
     let prevLabel = "[0:v]";
+
+    if (options.introVideo) {
+      // Kart, videonun boyutunda çizildi; yine de farklıysa eşitle (büyütmek bulanıklaştırır).
+      parts.push(`[${introInputIndex}:v]scale=${options.videoWidth}:${options.videoHeight}:flags=lanczos[card]`);
+      parts.push(`[0:v][card]overlay=0:0:eof_action=pass[withcard]`);
+      prevLabel = "[withcard]";
+    }
 
     for (let i = 0; i < options.overlays.length; i++) {
       const ov = options.overlays[i];
@@ -93,7 +126,7 @@ export function buildFfmpegOverlayArgs(
         ov.placement
       );
 
-      const isLast = i === options.overlays.length - 1;
+      const isLast = i === options.overlays.length - 1 && !hasTail;
       const nextLabel = isLast ? "[vout]" : `[base${i + 1}]`;
 
       let overlayOp =
@@ -107,6 +140,13 @@ export function buildFfmpegOverlayArgs(
 
       parts.push(overlayOp);
       prevLabel = isLast ? "[vout]" : nextLabel;
+    }
+
+    if (hasTail) {
+      const fade = options.endFade
+        ? `fade=t=out:st=${Math.max(0, options.endFade.atSec - options.endFade.durationSec).toFixed(3)}:d=${options.endFade.durationSec.toFixed(3)},`
+        : "";
+      parts.push(`${prevLabel}${fade}format=yuv420p[vout]`);
     }
 
     const filterComplex = parts.join("; ");
@@ -136,8 +176,17 @@ export function buildFfmpegOverlayArgs(
   }
 
   // Audio + MP4 streaming + progress pipe
+  if (options.endFade) {
+    const fadeStart = Math.max(0, options.endFade.atSec - options.endFade.durationSec);
+    args.push(
+      "-af", `afade=t=out:st=${fadeStart.toFixed(3)}:d=${options.endFade.durationSec.toFixed(3)}`,
+      "-c:a", "aac", "-b:a", "192k",
+      "-t", options.endFade.atSec.toFixed(3)
+    );
+  } else {
+    args.push("-c:a", "copy");
+  }
   args.push(
-    "-c:a", "copy",
     "-movflags", "+faststart",
     "-progress", "pipe:1",
     "-nostats",

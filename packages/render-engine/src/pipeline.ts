@@ -15,13 +15,41 @@ import {
   type RenderManifest
 } from "@osu-render/contracts";
 
-import { buildRenderContext } from "@osu-render/osu-data";
+import { buildRenderContext, readBeatmapAudioTiming, type BeatmapAudioTiming } from "@osu-render/osu-data";
 import { composeTemplate } from "@osu-render/composer";
+import {
+  buildCardPageData,
+  cardPagePath,
+  defaultChromeBinPath,
+  extractBackgroundFrames,
+  isSixteenByNine,
+  renderCardIntro,
+  type CardPageData
+} from "@osu-render/player-card";
 import { resolveSkinSelection } from "./osk-manager.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
 import { runDanserPass1 } from "./danser-runner.js";
 import { computeOverlayTiming, probeVideoInfo } from "./timing.js";
 import { runFfmpegOverlayPass, type OverlayInputSpec as FfmpegOverlayInputSpec } from "./ffmpeg-compositor.js";
+import { measureFadeInEnd, measureFirstNoteInVideo, speedFromModsBitmask } from "./intro-sync.js";
+import {
+  mergeDanserOverrides,
+  planCardDanser,
+  resolveCardTimeline,
+  type CardDanserPlan,
+  type CardTimeline
+} from "./player-card-plan.js";
+import { existsSync } from "node:fs";
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === "AbortError";
+}
+
+/** Kart tarayıcısının yolu: ayarlarda verilmişse o, yoksa ffmpeg'in yanındaki bin/chrome. */
+export function resolveChromeBinPath(settings: AppSettings): string {
+  if (settings.chromeBinPath && settings.chromeBinPath.trim().length > 0) return settings.chromeBinPath;
+  return defaultChromeBinPath(path.dirname(path.dirname(settings.ffmpegBinPath)));
+}
 
 export function slugifyRenderJob(context: RenderContext, explicitSlug?: string): string {
   if (explicitSlug && explicitSlug.trim().length > 0) {
@@ -126,6 +154,35 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
   const tempOutputDir = path.join(req.outputDir, `_tmp_${req.jobId.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
   await mkdir(tempOutputDir, { recursive: true });
 
+  // ── Oyuncu kartı: danser'dan önceki kararlar ───────────────────────────
+  const cardOpts = req.playerCard?.enabled ? req.playerCard : null;
+  const cardWarnings: string[] = [];
+  let cardPlan: CardDanserPlan | null = null;
+  let cardPageData: CardPageData | null = null;
+  let beatmapTiming: BeatmapAudioTiming | null = null;
+  const chromePath = resolveChromeBinPath(settings);
+  if (cardOpts) {
+    cardPageData = buildCardPageData(context.player, options.assetsRoot);
+    if (!cardPageData) {
+      cardWarnings.push("Oyuncu kartı çizilmedi: osu! API profil verisi yok (Ayarlar'da osu! API bilgilerini girin).");
+    } else if (!existsSync(chromePath)) {
+      cardWarnings.push(`Oyuncu kartı çizilmedi: tarayıcı bulunamadı (${chromePath}). "pnpm bootstrap" ile indirin.`);
+      cardPageData = null;
+    } else {
+      try {
+        beatmapTiming = await readBeatmapAudioTiming(context.beatmap.osuFilePath);
+      } catch (err) {
+        cardWarnings.push(`Harita dosyası okunamadı (${String(err)}); ilk nota ölçülemeyecek.`);
+      }
+      cardPlan = planCardDanser(
+        cardOpts,
+        beatmapTiming?.firstObjectMs ?? null,
+        speedFromModsBitmask(context.score.modsBitmask)
+      );
+      cardWarnings.push(...cardPlan.warnings);
+    }
+  }
+
   const patched = await createPatchedDanserConfig({
     jobId: req.jobId,
     baseRenderConfigPath: settings.renderConfigPath,
@@ -138,7 +195,9 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
     platformProfile: req.platformProfile,
     nvencAvailable: settings.preferredEncoder !== "libx264",
     resolutionOverride: req.resolutionOverride,
-    danserOverrides: req.danserOverrides
+    danserOverrides: cardPlan
+      ? mergeDanserOverrides(req.danserOverrides, cardPlan.danserOverrides)
+      : req.danserOverrides
   });
 
   emitStage("unpacking_skin", 100, 15, "Skin and config prepared.");
@@ -168,6 +227,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
           settingsName: patched.settingsName,
           outBaseName: `${slug}_raw`,
           tempOutputDir,
+          extraArgs: cardPlan?.extraArgs,
           signal: options.signal
         },
         pass1Emitter
@@ -179,6 +239,53 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
 
     // Probe raw video info
     const probed = await probeVideoInfo(settings.ffprobeBinPath, rawVideoPath);
+
+    // ── Oyuncu kartı: ölçümler (siyah açılış, ilk nota) ──────────────────
+    let trimSec = 0;
+    let firstNoteSimilarity: number | null = null;
+    let cardTimeline: CardTimeline | null = null;
+    if (cardPlan && cardOpts && !isSixteenByNine(probed.width, probed.height)) {
+      cardWarnings.push(`Oyuncu kartı çizilmedi: kart 16:9 video için tasarlandı (video ${probed.width}x${probed.height}).`);
+      cardPlan = null;
+    }
+    if (cardPlan && cardOpts) {
+      emitStage("card_intro", 0, 60, "Kart: danser açılışı ölçülüyor…");
+      try {
+        trimSec = await measureFadeInEnd(settings.ffmpegBinPath, rawVideoPath, probed.fps);
+      } catch (err) {
+        cardWarnings.push(`danser'ın siyah açılışı ölçülemedi (${String(err)}); kırpılmadı.`);
+      }
+      let firstNoteRawSec: number | null = null;
+      const needsFirstNote = cardOpts.start.mode === "first_note" || cardOpts.cutAfterFirstNoteSec != null;
+      if (needsFirstNote && beatmapTiming?.audioPath && beatmapTiming.firstObjectMs != null) {
+        emitStage("card_intro", 5, 60, "Kart: ilk nota ses eşleşmesiyle aranıyor…");
+        try {
+          const m = await measureFirstNoteInVideo({
+            ffmpegPath: settings.ffmpegBinPath,
+            videoPath: rawVideoPath,
+            audioPath: beatmapTiming.audioPath,
+            firstObjectMs: beatmapTiming.firstObjectMs,
+            speed: speedFromModsBitmask(context.score.modsBitmask)
+          });
+          firstNoteRawSec = m.videoSec;
+          firstNoteSimilarity = m.similarity;
+        } catch (err) {
+          cardWarnings.push(String(err instanceof Error ? err.message : err));
+        }
+      }
+      cardTimeline = resolveCardTimeline({
+        opts: cardOpts,
+        durationSec: cardPlan.durationSec,
+        rawVideoDurationSec: probed.durationSec,
+        trimSec,
+        firstNoteRawSec
+      });
+      cardWarnings.push(...cardTimeline.warnings);
+    }
+    // Final videonun süresi (kart yoksa ham videonun süresi: eski davranış).
+    const outputDurationSec = cardTimeline?.outputDurationSec ?? probed.durationSec;
+    // Video ilk notadan sonra kesiliyorsa sonuç ekranı yok: HUD videoyla birlikte kapansın.
+    const hudResultsOffsetOverride = cardTimeline?.cutAtSec != null ? 0.5 : undefined;
 
     // Stage 4: composing_assets (60..70%)
     emitStage("composing_assets", 0, 60, "Composing overlay assets…");
@@ -208,10 +315,11 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
         offsetY: Math.round(hudTemplate.placement.offsetY * hudComposed.scaleY)
       },
       timing: computeOverlayTiming({
-        videoDurationSec: probed.durationSec,
+        videoDurationSec: outputDurationSec,
         leadInHold: patched.leadInHold,
         resultsScreenTime: patched.resultsScreenTime,
-        timeline: hudTemplate.timeline
+        timeline: hudTemplate.timeline,
+        resultsOffsetOverride: hudResultsOffsetOverride
       })
     });
 
@@ -257,10 +365,11 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
           offsetY: Math.round(extraTemplate.placement.offsetY * extraComposed.scaleY)
         },
         timing: computeOverlayTiming({
-          videoDurationSec: probed.durationSec,
+          videoDurationSec: outputDurationSec,
           leadInHold: patched.leadInHold,
           resultsScreenTime: patched.resultsScreenTime,
-          timeline: extraTemplate.timeline
+          timeline: extraTemplate.timeline,
+          resultsOffsetOverride: hudResultsOffsetOverride
         })
       });
 
@@ -274,13 +383,62 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
 
     emitStage("composing_assets", 100, 70, "All overlay assets composed.");
 
-    // Stage 5: ffmpeg_pass2 (70..99%)
-    emitStage("ffmpeg_pass2", 0, 70, "Starting FFmpeg overlay pass…");
+    // Stage 4b: card_intro (70..85%) — sadece kart açıksa
+    let cardIntroPath: string | undefined;
+    let cardCoverPngPath: string | undefined;
+    if (cardPlan && cardTimeline && cardPageData) {
+      emitStage("card_intro", 10, 70, "Kart: arka plan kareleri çıkarılıyor…");
+      try {
+        const background = await extractBackgroundFrames({
+          ffmpegPath: settings.ffmpegBinPath,
+          videoPath: rawVideoPath,
+          startSec: trimSec + cardTimeline.cardStartSec,
+          durationSec: cardPlan.durationSec,
+          fps: probed.fps,
+          outDir: path.join(tempOutputDir, "card_frames")
+        });
+        const result = await renderCardIntro({
+          chromePath,
+          ffmpegPath: settings.ffmpegBinPath,
+          pageHtmlPath: cardPagePath(options.assetsRoot),
+          data: cardPageData,
+          durationSec: cardPlan.durationSec,
+          fps: probed.fps,
+          width: probed.width,
+          height: probed.height,
+          supersample: cardOpts?.supersample ?? 2,
+          background,
+          outputDir: req.outputDir,
+          introFileName: `${slug}_card_intro.mp4`,
+          coverFileName: `${slug}_card.png`,
+          signal: options.signal,
+          onProgress: (done, total) => {
+            // Saniyede bir bildir (her kare için bir kayıt satırı olmasın).
+            if (done % Math.max(1, Math.round(probed.fps)) !== 0 && done !== total) return;
+            const p = (done / total) * 100;
+            emitStage("card_intro", 10 + p * 0.9, 70 + p * 0.15, `Kart çiziliyor: ${done}/${total} kare`);
+          }
+        });
+        cardIntroPath = result.introPath;
+        cardCoverPngPath = result.coverPngPath;
+        cardWarnings.push(...result.warnings);
+      } catch (err) {
+        if (isAbortError(err) || options.signal?.aborted) throw err;
+        // Kart isteğe bağlı: çizilemezse render kartsız tamamlanır, sebep manifest'te yazar.
+        cardWarnings.push(`Oyuncu kartı çizilemedi: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      emitStage("card_intro", 100, 85, cardIntroPath ? "Kart hazır." : "Kart atlandı.");
+    }
+
+    // Stage 5: ffmpeg_pass2 (70..99%, kart varsa 85..99%)
+    const pass2Base = cardPlan ? 85 : 70;
+    const pass2Span = 99 - pass2Base;
+    emitStage("ffmpeg_pass2", 0, pass2Base, "Starting FFmpeg overlay pass…");
 
     const pass2Emitter = new EventEmitter();
     pass2Emitter.on("progress", (payload: { percent: number }) => {
       const p = Math.min(100, Math.max(0, payload.percent));
-      emitStage("ffmpeg_pass2", p, 70 + p * 0.29, `FFmpeg overlay: ${p.toFixed(1)}%`);
+      emitStage("ffmpeg_pass2", p, pass2Base + (p / 100) * pass2Span, `FFmpeg overlay: ${p.toFixed(1)}%`);
     });
 
     await runFfmpegOverlayPass(
@@ -288,7 +446,14 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
         ffmpegPath: settings.ffmpegBinPath,
         inputVideoPath: rawVideoPath,
         outputVideoPath: finalVideoPath,
-        videoDurationSec: probed.durationSec,
+        videoDurationSec: outputDurationSec,
+        inputStartSec: trimSec,
+        introVideo: cardIntroPath && cardTimeline
+          ? { path: cardIntroPath, startSec: cardTimeline.cardStartSec }
+          : undefined,
+        endFade: cardTimeline?.cutAtSec != null
+          ? { atSec: cardTimeline.cutAtSec, durationSec: 0.5 }
+          : undefined,
         videoWidth: probed.width,
         videoHeight: probed.height,
         fps: probed.fps,
@@ -305,10 +470,11 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
 
     // Stage 6: completed (100%)
     const timing = computeOverlayTiming({
-      videoDurationSec: probed.durationSec,
+      videoDurationSec: outputDurationSec,
       leadInHold: patched.leadInHold,
       resultsScreenTime: patched.resultsScreenTime,
-      timeline: hudTemplate.timeline
+      timeline: hudTemplate.timeline,
+      resultsOffsetOverride: hudResultsOffsetOverride
     });
 
     const manifest: RenderManifest = RenderManifestSchema.parse({
@@ -316,7 +482,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
       slug,
       createdAt: new Date().toISOString(),
       durationMs: Math.max(0, Date.now() - startedAtMs),
-      videoDurationSec: probed.durationSec,
+      videoDurationSec: outputDurationSec,
       encoder: patched.encoder,
       resolution: {
         width: probed.width,
@@ -328,8 +494,25 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
         finalVideoPath,
         hudPngPath,
         thumbnailPngPath,
-        manifestPath
+        manifestPath,
+        ...(cardIntroPath ? { cardIntroPath } : {}),
+        ...(cardCoverPngPath ? { cardCoverPngPath } : {})
       },
+      ...(cardOpts
+        ? {
+            playerCard: {
+              rendered: Boolean(cardIntroPath),
+              trimStartSec: Number(trimSec.toFixed(3)),
+              cardStartSec: cardIntroPath && cardTimeline ? Number(cardTimeline.cardStartSec.toFixed(3)) : null,
+              cardDurationSec: cardPlan?.durationSec ?? 0,
+              danserHoldSec: cardPlan?.holdSec ?? 0,
+              firstNoteSec: cardTimeline?.firstNoteSec != null ? Number(cardTimeline.firstNoteSec.toFixed(3)) : null,
+              firstNoteSimilarity: firstNoteSimilarity != null ? Number(firstNoteSimilarity.toFixed(3)) : null,
+              cutAtSec: cardTimeline?.cutAtSec != null ? Number(cardTimeline.cutAtSec.toFixed(3)) : null,
+              warnings: cardWarnings
+            }
+          }
+        : {}),
       context
     });
 

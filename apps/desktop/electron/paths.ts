@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveChromeBinPath } from "@osu-render/render-engine";
+import { CHROME_HEADLESS_SHELL_VERSION } from "@osu-render/player-card";
 import {
   AppSettingsSchema,
   BootstrapStatusSchema,
@@ -186,6 +188,8 @@ export async function buildLiveBootstrapStatus(roots: AppRoots): Promise<Bootstr
   const ffmpegOk = await fileExists(settings.ffmpegBinPath);
   const ffprobeOk = await fileExists(settings.ffprobeBinPath);
   const renderConfigOk = await fileExists(settings.renderConfigPath);
+  const chromePath = resolveChromeBinPath(settings);
+  const chromeOk = await fileExists(chromePath);
 
   const countFiles = async (dir: string): Promise<number> => {
     try {
@@ -234,6 +238,12 @@ export async function buildLiveBootstrapStatus(roots: AppRoots): Promise<Bootstr
       binaryPath: settings.danserBinPath,
       capabilitiesPath: danserCapabilitiesPath,
       supportedFlags
+    },
+    // Oyuncu kartı isteğe bağlı: tarayıcı eksikse "ok" bozulmaz, sadece kart çizilemez.
+    chrome: {
+      installed: chromeOk,
+      binaryPath: chromePath,
+      version: chromeOk ? CHROME_HEADLESS_SHELL_VERSION : ""
     },
     osuDirs: {
       source: osuDirs.source,

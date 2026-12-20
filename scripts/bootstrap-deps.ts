@@ -21,6 +21,7 @@ import {
   type BootstrapStatus,
   type DanserCapabilities
 } from "@osu-render/contracts";
+import { CHROME_HEADLESS_SHELL_VERSION, defaultChromeBinPath } from "@osu-render/player-card";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -618,10 +619,67 @@ async function discoverOsuDirs(
   };
 }
 
+// Oyuncu kartını çizen görünmez tarayıcı: Chrome for Testing'in chrome-headless-shell'i
+// (BSD lisanslı Chromium, ayrı süreç). Sürüm sabit: puppeteer-core'un test ettiği sürüm.
+function chromeHeadlessShellPlatform(): string | null {
+  if (process.platform === "win32") return "win64";
+  if (process.platform === "linux" && process.arch === "x64") return "linux64";
+  if (process.platform === "darwin") return process.arch === "arm64" ? "mac-arm64" : "mac-x64";
+  return null;
+}
+
+async function ensureChrome(): Promise<NonNullable<BootstrapStatus["chrome"]>> {
+  const binaryPath = defaultChromeBinPath(path.join(ROOT_DIR, "bin"));
+  const versionFile = path.join(ROOT_DIR, "bin", "chrome", "VERSION");
+  let installedVersion = "";
+  try {
+    installedVersion = (await readFile(versionFile, "utf8")).trim();
+  } catch {
+    // ilk kurulum
+  }
+
+  if (!(await fileExists(binaryPath)) || installedVersion !== CHROME_HEADLESS_SHELL_VERSION) {
+    const platform = chromeHeadlessShellPlatform();
+    if (!platform) {
+      console.warn(`[bootstrap] chrome-headless-shell bu platform için yok (${process.platform}/${process.arch}); oyuncu kartı çizilemez.`);
+      return { installed: false, binaryPath, version: "" };
+    }
+    const url =
+      `https://storage.googleapis.com/chrome-for-testing-public/${CHROME_HEADLESS_SHELL_VERSION}` +
+      `/${platform}/chrome-headless-shell-${platform}.zip`;
+    const chromeDir = path.join(ROOT_DIR, "bin", "chrome");
+    const tmpDir = path.join(ROOT_DIR, "workspace", "tmp-bootstrap-chrome");
+    await rm(tmpDir, { recursive: true, force: true });
+    await mkdir(tmpDir, { recursive: true });
+    const zipPath = path.join(tmpDir, "chrome-headless-shell.zip");
+    console.log(`[bootstrap] Downloading chrome-headless-shell ${CHROME_HEADLESS_SHELL_VERSION} from ${url} ...`);
+    await downloadFile(url, zipPath);
+    // Eski sürümü sil ama .gitkeep kalsın.
+    await mkdir(chromeDir, { recursive: true });
+    for (const entry of await readdir(chromeDir)) {
+      if (entry !== ".gitkeep") await rm(path.join(chromeDir, entry), { recursive: true, force: true });
+    }
+    await extractZip(zipPath, chromeDir);
+    await writeFile(versionFile, `${CHROME_HEADLESS_SHELL_VERSION}\n`, "utf8");
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+
+  const installed = await fileExists(binaryPath);
+  return { installed, binaryPath, version: installed ? CHROME_HEADLESS_SHELL_VERSION : "" };
+}
+
 export async function runBootstrap(options: { binariesOnly?: boolean } = {}): Promise<BootstrapStatus> {
   const renderConfigPath = await ensureDefaultRenderConfig();
   const ffmpeg = await ensureFfmpeg();
   const danser = await ensureDanser(path.dirname(ffmpeg.ffmpegPath));
+  // Kart isteğe bağlı bir özellik: tarayıcı inmezse bootstrap başarısız sayılmaz, uyarı verilir.
+  let chrome: BootstrapStatus["chrome"];
+  try {
+    chrome = await ensureChrome();
+  } catch (err) {
+    console.warn(`[bootstrap] chrome-headless-shell indirilemedi (oyuncu kartı çizilemez): ${String(err)}`);
+    chrome = { installed: false, binaryPath: defaultChromeBinPath(path.join(ROOT_DIR, "bin")), version: "" };
+  }
   const osuDirs = await discoverOsuDirs(
     ffmpeg.ffmpegPath,
     ffmpeg.ffprobePath,
@@ -674,6 +732,7 @@ export async function runBootstrap(options: { binariesOnly?: boolean } = {}): Pr
     platform: process.platform,
     ffmpeg,
     danser,
+    chrome,
     osuDirs,
     placeholderAssets
   });

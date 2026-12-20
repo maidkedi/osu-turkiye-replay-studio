@@ -24,7 +24,7 @@ import {
   User,
   X
 } from "lucide-react";
-import type { OsuGrade, PpRulesetMode, RenderContext, Template } from "@osu-render/contracts";
+import type { OsuGrade, PlayerCardOptions, PpRulesetMode, RenderContext, Template } from "@osu-render/contracts";
 import type { TemplateSummary, TimingOverrides } from "../../shared/ipc";
 import {
   COMMON_MODS,
@@ -37,6 +37,7 @@ import {
 } from "./defaults";
 import { DropZoneCard } from "./DropZoneCard";
 import { LivePreviewPanel } from "./LivePreviewPanel";
+import { PlayerCardPanel } from "./PlayerCardPanel";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
 import { countOverrideLeaves } from "../danser/danser-helpers";
 
@@ -196,6 +197,7 @@ export function DashboardView({
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [danserModalOpen, setDanserModalOpen] = useState(false);
   const [danserOverrides, setDanserOverrides] = useState<Record<string, unknown>>({});
+  const [playerCard, setPlayerCard] = useState<PlayerCardOptions | null>(null);
 
   const toastCounterRef = useRef(0);
   const activeResolveRequestIdRef = useRef<string | null>(null);
@@ -704,7 +706,8 @@ export function DashboardView({
         hudTemplateId,
         thumbnailTemplateId,
         timing,
-        danserOverrides
+        danserOverrides,
+        ...(playerCard ? { playerCard } : {})
       });
 
       pushToast({
@@ -735,6 +738,7 @@ export function DashboardView({
     thumbnailTemplateId,
     timing,
     danserOverrides,
+    playerCard,
     pushToast,
     onNavigateToQueue
   ]);
@@ -1601,6 +1605,8 @@ export function DashboardView({
                   )}
                 </button>
               </div>
+
+              <PlayerCardPanel hasCardData={Boolean(context.player.card)} onChange={setPlayerCard} />
 
               <div
                 title={

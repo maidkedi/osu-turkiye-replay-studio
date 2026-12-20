@@ -30,6 +30,7 @@ const PIPELINE_STEPS: readonly StageStep[] = [
   { key: "unpacking_skin", label: "Skin" },
   { key: "danser_pass1", label: "Danser" },
   { key: "composing_assets", label: "PNG" },
+  { key: "card_intro", label: "Kart" },
   { key: "ffmpeg_pass2", label: "NVENC Birleştirme" }
 ] as const;
 
@@ -39,8 +40,9 @@ const STAGE_ORDER: Record<RenderJobStage, number> = {
   unpacking_skin: 1,
   danser_pass1: 2,
   composing_assets: 3,
-  ffmpeg_pass2: 4,
-  completed: 5,
+  card_intro: 4,
+  ffmpeg_pass2: 5,
+  completed: 6,
   cancelled: -2,
   failed: -3
 };
@@ -51,6 +53,7 @@ const STAGE_LABELS: Record<RenderJobStage, string> = {
   unpacking_skin: "Skin",
   danser_pass1: "Danser",
   composing_assets: "PNG",
+  card_intro: "Kart",
   ffmpeg_pass2: "NVENC",
   completed: "Tamamlandı",
   cancelled: "İptal Edildi",
@@ -64,6 +67,7 @@ function isActiveStatus(status: RenderJobStage): boolean {
     status === "unpacking_skin" ||
     status === "danser_pass1" ||
     status === "composing_assets" ||
+    status === "card_intro" ||
     status === "ffmpeg_pass2"
   );
 }

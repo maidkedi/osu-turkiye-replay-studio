@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <title>osu! oyuncu kartı</title>
+    <link rel="stylesheet" href="./kart.css">
+</head>
+
+<body>
+    <!-- #sahne her zaman 1920x1080 CSS pikseli (videonun boyutu). Arka plan (oynanış), karartma
+         ve kart bunun içinde. Çıktının piksel sayısını @osu-render/player-card'daki deviceScaleFactor belirler. -->
+    <div id="sahne">
+        <img id="arka-resim" alt="">
+        <video id="arka-video" muted loop playsinline></video>
+        <div id="karartma"></div>
+
+        <div class="card-container">
+            <div class="card-itself">
+                <div class="top-half">
+                    <div class="top-half-left">
+                        <div class="player-avatar-container">
+                            <img src="./varsayilan-avatar.svg" class="player-avatar" alt="">
+                        </div>
+                        <div class="top-half-left-right">
+                            <div class="player-name-container">
+                                <p class="player-name">Oyuncu Adı</p>
+                            </div>
+                            <div class="player-country-container">
+                                <img src="../flags/tr.svg" class="player-country" alt="TR">
+                                <div class="country-rank-container">
+                                    <p>#999.999</p>
+                                </div>
+                            </div>
+                            <div class="global-rank-container">
+                                <!-- Mod simgesi: projenin kendi basit çizimi; içini kart.js oyuncunun moduna göre doldurur. -->
+                                <svg class="mode-icon" aria-hidden="true" viewBox="0 0 100 100" fill="none"
+                                    stroke="currentColor" stroke-width="8"></svg>
+                                <p>#12.345</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="top-right">
+                        <p class="total-pp">9999 pp</p>
+                        <!-- Simgeler: Lucide (clock, play), ISC lisansı -->
+                        <div class="stats">
+                            <div class="stat">
+                                <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <polyline points="12 6 12 12 16 14" />
+                                </svg>
+                                <p class="play-time">999 sa</p>
+                            </div>
+                            <div class="stat">
+                                <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="6 3 20 12 6 21 6 3" />
+                                </svg>
+                                <p class="play-count">99.999</p>
+                            </div>
+                        </div>
+                        <!-- Rozetler kart.js tarafından doldurulur; rozeti olmayan oyuncuda boş kalır ve gizlenir. -->
+                        <div class="badges"></div>
+                    </div>
+                </div>
+                <div class="graph-container">
+                    <div class="graph-header">
+                        <p class="graph-title">Aylık oyun sayısı</p>
+                        <p class="graph-peak">Pik: 9.999</p>
+                    </div>
+                    <div class="graph"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sıra önemli: önce örnek veri (sadece render veri koymadıysa kullanılır), sonra kart. -->
+    <script src="./ornek-veri.js"></script>
+    <script src="./kart.js"></script>
+</body>
+
+</html>

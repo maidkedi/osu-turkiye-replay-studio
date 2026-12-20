@@ -34,3 +34,19 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+---
+
+## Oyuncu kartı intro'su (Player card intro)
+
+The animated player card (`assets/player-card/`, `packages/player-card`) uses the following third-party components. The card design, its mode icons and the default avatar are this project's own work.
+
+| Component | Used for | License |
+|---|---|---|
+| `puppeteer-core` 24.x (Google) | Driving the headless browser from Node.js | Apache License 2.0 |
+| `chrome-headless-shell` 148.0.7778.97 (Chrome for Testing, Chromium) | Drawing the HTML/CSS card frame by frame; downloaded by `pnpm bootstrap` into `bin/chrome`, shipped as a separate executable | BSD 3-Clause (Chromium) plus the third-party licenses listed in `bin/chrome/*/LICENSE.headless_shell`, which is shipped next to the executable |
+| `flag-icons` 7.2.3 (Panayiotis Lipiridis) | Country flags (`assets/flags`) | MIT License |
+| Metropolis (Chris Simpson) | Embedded font (`assets/fonts`) | SIL Open Font License 1.1 |
+| Lucide icons (`clock`, `play`) | Stat icons inside the card | ISC License |
+
+Not used: osu-web mode icons (AGPL-3.0) and Twemoji (CC-BY 4.0), which the prototype used, were replaced for this integration.

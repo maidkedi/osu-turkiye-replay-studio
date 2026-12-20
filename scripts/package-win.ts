@@ -369,6 +369,13 @@ exports.default = async function afterPack(context) {
         to: "runtime/bin/danser",
         filter: ["**/*", "!danser.log"]
       },
+      // Oyuncu kartını çizen chrome-headless-shell (pnpm bootstrap indirir). Yoksa kart özelliği
+      // uyarıyla atlanır; filtre boş klasörde de hata vermez.
+      {
+        from: path.join(repoRoot, "bin", "chrome"),
+        to: "runtime/bin/chrome",
+        filter: ["**/*", "!.gitkeep"]
+      },
       {
         from: path.join(repoRoot, "bin", "ffmpeg"),
         to: "runtime/bin/ffmpeg",

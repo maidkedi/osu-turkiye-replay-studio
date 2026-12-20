@@ -20,6 +20,37 @@ export const PlaystyleInputSchema = z.enum([
 ]);
 export type PlaystyleInput = z.infer<typeof PlaystyleInputSchema>;
 
+// ── Oyuncu kartı (intro) ──────────────────────────────────────────────
+// Kartın gösterdiği profil verisi. osu! API v2'nin /users/{id}/{mode} cevabından çıkarılır
+// (uygulama bu isteği zaten atıyor; kart için ek istek yok). Kart API'yi tanımaz: başka bir
+// mod veya veri kaynağı geldiğinde sadece bu yapıyı dolduran çevirici değişir.
+export const PlayerCardRulesetSchema = z.enum(["osu", "taiko", "fruits", "mania"]);
+export type PlayerCardRuleset = z.infer<typeof PlayerCardRulesetSchema>;
+
+export const PlayerCardBadgeSchema = z.object({
+  description: z.string(),
+  // Önbelleğe indirilmiş rozet resmi; indirilemediyse null (kart gri kutu çizer).
+  imagePath: z.string().nullable()
+});
+export type PlayerCardBadge = z.infer<typeof PlayerCardBadgeSchema>;
+
+export const PlayerCardMonthSchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  count: z.number().int().nonnegative()
+});
+export type PlayerCardMonth = z.infer<typeof PlayerCardMonthSchema>;
+
+export const PlayerCardDataSchema = z.object({
+  ruleset: PlayerCardRulesetSchema.default("osu"),
+  pp: z.number().nonnegative(),
+  playTimeHours: z.number().nonnegative(),
+  playCount: z.number().int().nonnegative(),
+  badges: z.array(PlayerCardBadgeSchema).default([]),
+  // Boş aylar 0 ile doldurulmuş, eskiden yeniye sıralı.
+  monthlyPlaycounts: z.array(PlayerCardMonthSchema).default([])
+});
+export type PlayerCardData = z.infer<typeof PlayerCardDataSchema>;
+
 export const RenderPlayerSchema = z.object({
   userId: z.number().int().nullable(),
   username: z.string().min(1),
@@ -27,7 +58,9 @@ export const RenderPlayerSchema = z.object({
   countryCode: z.string().min(2).max(2).transform((v) => v.toUpperCase()),
   globalRank: z.number().int().positive().nullable(),
   countryRank: z.number().int().positive().nullable(),
-  playstyle: z.array(PlaystyleInputSchema).optional()
+  playstyle: z.array(PlaystyleInputSchema).optional(),
+  // Sadece osu! API bilgisi girilmişse dolar. Yoksa kart çizilemez (render uyarı verip kartsız devam eder).
+  card: PlayerCardDataSchema.optional()
 });
 export type RenderPlayer = z.infer<typeof RenderPlayerSchema>;
 
@@ -337,6 +370,30 @@ export const PlatformProfileSchema = z.enum([
 ]);
 export type PlatformProfile = z.infer<typeof PlatformProfileSchema>;
 
+// Kartın videoda çıktığı an: videonun başı ya da ilk nota (± saniye).
+export const PlayerCardStartSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("video_start") }),
+  z.object({ mode: z.literal("first_note"), offsetSec: z.number().min(-10).max(30).default(0) })
+]);
+export type PlayerCardStart = z.infer<typeof PlayerCardStartSchema>;
+
+export const PLAYER_CARD_MIN_SEC = 3;
+export const PLAYER_CARD_MAX_SEC = 15;
+
+export const PlayerCardOptionsSchema = z.object({
+  enabled: z.boolean().default(false),
+  durationSec: z.number().min(PLAYER_CARD_MIN_SEC).max(PLAYER_CARD_MAX_SEC).default(5),
+  start: PlayerCardStartSchema.default({ mode: "video_start" }),
+  // danser'ın notaları bekletme süresi (Playfield.LeadInHold). null = otomatik:
+  // kart videonun başındaysa kart süresi (kart ekrandayken nota gelmez), değilse 0.
+  danserHoldSec: z.number().min(0).max(30).nullable().default(null),
+  // Videoyu ilk notadan bu kadar saniye sonra bitir (kısa paylaşım). null = harita sonuna kadar.
+  cutAfterFirstNoteSec: z.number().min(1).max(3600).nullable().default(null),
+  // Süper örnekleme: kart 2 kat büyük çizilip küçültülür (daha pürüzsüz, ~4 kat yavaş).
+  supersample: z.union([z.literal(1), z.literal(2)]).default(2)
+});
+export type PlayerCardOptions = z.infer<typeof PlayerCardOptionsSchema>;
+
 export const RenderJobRequestSchema = z.object({
   jobId: z.string().min(1),
   replayPath: z.string().min(1),
@@ -358,7 +415,8 @@ export const RenderJobRequestSchema = z.object({
       height: z.number().int().positive(),
       fps: z.number().int().positive().optional()
     })
-    .optional()
+    .optional(),
+  playerCard: PlayerCardOptionsSchema.optional()
 });
 export type RenderJobRequest = z.infer<typeof RenderJobRequestSchema>;
 
@@ -368,6 +426,7 @@ export const RenderJobStageSchema = z.enum([
   "composing_assets",
   "unpacking_skin",
   "danser_pass1",
+  "card_intro",
   "ffmpeg_pass2",
   "completed",
   "cancelled",
@@ -413,8 +472,24 @@ export const RenderManifestSchema = z.object({
     finalVideoPath: z.string(),
     hudPngPath: z.string(),
     thumbnailPngPath: z.string(),
-    manifestPath: z.string()
+    manifestPath: z.string(),
+    cardIntroPath: z.string().optional(),
+    cardCoverPngPath: z.string().optional()
   }),
+  // Kart açıksa ölçülen/hesaplanan zamanlar (final videonun zamanıyla, saniye).
+  playerCard: z
+    .object({
+      rendered: z.boolean(),
+      trimStartSec: z.number().nonnegative(),
+      cardStartSec: z.number().nonnegative().nullable(),
+      cardDurationSec: z.number().nonnegative(),
+      danserHoldSec: z.number().nonnegative(),
+      firstNoteSec: z.number().nullable(),
+      firstNoteSimilarity: z.number().nullable(),
+      cutAtSec: z.number().positive().nullable(),
+      warnings: z.array(z.string())
+    })
+    .optional(),
   context: RenderContextSchema
 });
 export type RenderManifest = z.infer<typeof RenderManifestSchema>;
@@ -450,7 +525,10 @@ export const AppSettingsSchema = z.object({
   ultraSimpleLastMode: z.enum(["solo", "versus"]).optional(),
   ultraSimpleLastHudBundlePath: z.string().nullable().optional(),
   ultraSimpleLastThumbnailBundlePath: z.string().nullable().optional(),
-  danserProfiles: DanserProfilesSchema.optional()
+  danserProfiles: DanserProfilesSchema.optional(),
+  // Kartı çizen görünmez tarayıcı (chrome-headless-shell). Yoksa bin/chrome içinde aranır.
+  chromeBinPath: z.string().optional(),
+  playerCardDefaults: PlayerCardOptionsSchema.optional()
 });
 export type AppSettings = z.infer<typeof AppSettingsSchema>;
 
@@ -503,6 +581,14 @@ export const BootstrapStatusSchema = z.object({
     capabilitiesPath: z.string(),
     supportedFlags: z.array(z.string())
   }),
+  // Oyuncu kartını çizen chrome-headless-shell (eski durum dosyalarında yok).
+  chrome: z
+    .object({
+      installed: z.boolean(),
+      binaryPath: z.string(),
+      version: z.string()
+    })
+    .optional(),
   osuDirs: z.object({
     source: z.enum(["local_install", "workspace_fallback"]),
     songsDir: z.string(),
