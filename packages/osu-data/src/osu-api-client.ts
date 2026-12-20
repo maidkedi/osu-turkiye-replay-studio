@@ -23,6 +23,7 @@ export interface OsuApiOptions {
   fallback?: Partial<RenderPlayer>;
   signal?: AbortSignal;
   timeoutMs?: number;
+  gameMode?: number;
 }
 
 interface CachedToken {
@@ -205,9 +206,17 @@ export async function resolvePlayerProfile(
   }
 
   try {
+    const modeSlug =
+      options.gameMode === 1
+        ? "taiko"
+        : options.gameMode === 2
+          ? "fruits"
+          : options.gameMode === 3
+            ? "mania"
+            : "osu";
     const endpoint = `https://osu.ppy.sh/api/v2/users/${encodeURIComponent(
       usernameOrId.trim()
-    )}/osu`;
+    )}/${modeSlug}`;
 
     const response = await fetchFn(endpoint, {
       method: "GET",

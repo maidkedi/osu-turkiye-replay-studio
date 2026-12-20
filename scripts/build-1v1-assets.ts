@@ -163,7 +163,52 @@ function renderSvgToPng(svgContent: string, outPath: string, width: number, heig
   );
 }
 
-async function buildOverlayForeground(rawSvg: string): Promise<void> {
+function computeShiftX(rawSvg: string, leftId: string, rightId: string): number {
+  const lb = computeSvgPathBounds(extractPathD(rawSvg, leftId));
+  const rb = computeSvgPathBounds(extractPathD(rawSvg, rightId));
+  const leftMid = (lb.minX + lb.maxX) / 2;
+  const rightMid = (rb.minX + rb.maxX) / 2;
+  const targetRightMid = SVG_WIDTH - leftMid;
+  return targetRightMid - rightMid;
+}
+
+function addTranslateXToPath(svg: string, id: string, dxSvg: number): string {
+  if (Math.abs(dxSvg) < 0.001) return svg;
+  const re = new RegExp(`<path\\b([^>]*\\bid="${id}"[^>]*)\\/>`);
+  return svg.replace(re, (_full, attrs: string) => {
+    const clean = attrs.replace(/\s+transform="[^"]*"/, "");
+    return `<path${clean} transform="translate(${dxSvg.toFixed(4)}, 0)"/>`;
+  });
+}
+
+function exportModeIconGroup(
+  rawSvg: string,
+  groupId: string,
+  outName: string,
+  dxSvg = 0
+): void {
+  const rawGroup = extractSubtreeById(rawSvg, groupId);
+  const cleaned = cleanInvisiblePaths(rawGroup);
+  const svgDoc = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${OUT_W}" height="${OUT_H}" viewBox="0 0 ${SVG_WIDTH} ${SVG_HEIGHT}">
+  <g transform="translate(${dxSvg.toFixed(4)}, 0)">
+    ${cleaned}
+  </g>
+</svg>`;
+  const outPath = path.join(OUT_DIR, `${outName}.png`);
+  renderSvgToPng(svgDoc, outPath, OUT_W, OUT_H);
+  console.log(`WROTE ${outName}.png (${OUT_W}x${OUT_H})`);
+}
+
+async function buildOverlayForeground(rawSvg: string): Promise<{
+  dxRightAvatar: number;
+  dxRightFlag: number;
+  dxRightName: number;
+  dxRightCountry: number;
+  dxRightGlobal: number;
+  dxRightDate: number;
+  dxRightMode: number;
+}> {
   // Capture exact vector paths for sleek outer bezels before stripping interior fills.
   const dLeftAvatar = extractPathD(rawSvg, "path16");
   const dRightAvatar = extractPathD(rawSvg, "path67");
@@ -174,11 +219,38 @@ async function buildOverlayForeground(rawSvg: string): Promise<void> {
   const dRightVideoOuter = extractPathD(rawSvg, "path124");
   const dLogoCard = extractPathD(rawSvg, "path39");
 
+  // Compute exact horizontal shifts (in SVG units) so every right-side header element
+  // mirrors its left-side counterpart perfectly about SVG_WIDTH / 2 (960.0px at 1080p)
+  // while keeping the consistent '/' osu!TR slant direction intact.
+  const dxRightAvatar = computeShiftX(rawSvg, "path16", "path67");
+  const dxRightFlag = computeShiftX(rawSvg, "path9", "path60");
+  const dxRightName = computeShiftX(rawSvg, "path3", "path54");
+  const dxRightCountry = computeShiftX(rawSvg, "path5", "path56");
+  const dxRightGlobal = computeShiftX(rawSvg, "path12", "path63");
+  const dxRightDate = computeShiftX(rawSvg, "path189", "path184");
+  const dxRightMode = computeShiftX(rawSvg, "path19", "path70");
+
+  // Export mode-specific icons separately before stripping all 12 groups from foreground
+  exportModeIconGroup(rawSvg, "Layer1013", "mode_left_osu", 0);
+  exportModeIconGroup(rawSvg, "Layer1015", "mode_left_taiko", 0);
+  exportModeIconGroup(rawSvg, "Layer1017", "mode_left_mania", 0);
+  exportModeIconGroup(rawSvg, "Layer1018", "mode_left_catch", 0);
+
+  exportModeIconGroup(rawSvg, "Layer1044", "mode_right_osu", dxRightMode);
+  exportModeIconGroup(rawSvg, "Layer1046", "mode_right_taiko", dxRightMode);
+  exportModeIconGroup(rawSvg, "Layer1048", "mode_right_mania", dxRightMode);
+  exportModeIconGroup(rawSvg, "Layer1049", "mode_right_catch", dxRightMode);
+
+  exportModeIconGroup(rawSvg, "Layer1056", "mode_map_osu", 0);
+  exportModeIconGroup(rawSvg, "Layer1058", "mode_map_taiko", 0);
+  exportModeIconGroup(rawSvg, "Layer1060", "mode_map_mania", 0);
+  exportModeIconGroup(rawSvg, "Layer1061", "mode_map_catch", 0);
+
   let fgSvg = rawSvg;
   // Remove all <text>...</text> elements
   fgSvg = fgSvg.replace(/<text\b[\s\S]*?<\/text>/g, "");
 
-  // Remove hidden 7K/mania pills, peripheral badges, and non-standard gamemode icons
+  // Remove hidden 7K/mania pills, peripheral badges, and ALL gamemode icons (exported separately above)
   fgSvg = stripGroupsById(
     fgSvg,
     new Set([
@@ -195,15 +267,18 @@ async function buildOverlayForeground(rawSvg: string): Promise<void> {
       "Layer1084",
       "Layer1086",
       "Layer1088",
-      // Player 1 non-standard modes (keep Layer1013 Standard)
+      // All Player 1 mode icons
+      "Layer1013",
       "Layer1015",
       "Layer1017",
       "Layer1018",
-      // Player 2 non-standard modes (keep Layer1044 Standard)
+      // All Player 2 mode icons
+      "Layer1044",
       "Layer1046",
       "Layer1048",
       "Layer1049",
-      // Beatmap card non-standard modes (keep Layer1056 Standard)
+      // All Beatmap card mode icons
+      "Layer1056",
       "Layer1058",
       "Layer1060",
       "Layer1061",
@@ -266,6 +341,12 @@ async function buildOverlayForeground(rawSvg: string): Promise<void> {
 
   // Clean libcdr fill-opacity:0.0000 shadow artifacts
   fgSvg = cleanInvisiblePaths(fgSvg);
+
+  // Apply exact horizontal mirror shifts to right-side player header bars & pills
+  fgSvg = addTranslateXToPath(fgSvg, "path54", dxRightName);
+  fgSvg = addTranslateXToPath(fgSvg, "path56", dxRightCountry);
+  fgSvg = addTranslateXToPath(fgSvg, "path63", dxRightGlobal);
+  fgSvg = addTranslateXToPath(fgSvg, "path184", dxRightDate);
 
   // Inject crisp bezels, subtle vector offset shadows, and matching outer video frame rims
   // (avoid feDropShadow filters because Inkscape 1.4.4 drops groups using feDropShadow).
@@ -335,9 +416,9 @@ async function buildOverlayForeground(rawSvg: string): Promise<void> {
   </defs>
   <g id="customCutoutBezels">
     <path d="${dLeftAvatar}" fill="none" stroke="url(#avatarLeftBevel)" stroke-width="4.0" stroke-linejoin="round"/>
-    <path d="${dRightAvatar}" fill="none" stroke="url(#avatarRightBevel)" stroke-width="4.0" stroke-linejoin="round"/>
+    <path d="${dRightAvatar}" transform="translate(${dxRightAvatar.toFixed(4)}, 0)" fill="none" stroke="url(#avatarRightBevel)" stroke-width="4.0" stroke-linejoin="round"/>
     <path d="${dLeftFlag}" fill="none" stroke="#e41b42" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="${dRightFlag}" fill="none" stroke="#23292e" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="${dRightFlag}" transform="translate(${dxRightFlag.toFixed(4)}, 0)" fill="none" stroke="#23292e" stroke-width="2.4" stroke-linejoin="round"/>
   </g>
 </svg>`;
   const bezelsPngPath = path.join(TMP_DIR, "overlay_bezels.png");
@@ -352,9 +433,9 @@ async function buildOverlayForeground(rawSvg: string): Promise<void> {
       <rect x="21.6" y="145.8" width="648" height="486" rx="11.55" ry="11.55" fill="#ffffff"/>
       <rect x="712.8" y="145.8" width="648" height="486" rx="11.55" ry="11.55" fill="#ffffff"/>
       <path d="${dLeftAvatar}" fill="#ffffff"/>
-      <path d="${dRightAvatar}" fill="#ffffff"/>
+      <path d="${dRightAvatar}" transform="translate(${dxRightAvatar.toFixed(4)}, 0)" fill="#ffffff"/>
       <path d="${dLeftFlag}" fill="#ffffff"/>
-      <path d="${dRightFlag}" fill="#ffffff"/>
+      <path d="${dRightFlag}" transform="translate(${dxRightFlag.toFixed(4)}, 0)" fill="#ffffff"/>
     </svg>`;
   const holeMask = await sharp(Buffer.from(holeSvg)).png().toBuffer();
 
@@ -391,6 +472,25 @@ async function buildOverlayForeground(rawSvg: string): Promise<void> {
     .toFile(path.join(OUT_DIR, "versus_overlay_fg.png"));
 
   console.log("WROTE versus_overlay_fg.png (2560x1440)");
+  const px = 1920 / SVG_WIDTH;
+  console.log("Right-side symmetry shifts (1080p px):", {
+    avatar: +(dxRightAvatar * px).toFixed(2),
+    flag: +(dxRightFlag * px).toFixed(2),
+    nameBar: +(dxRightName * px).toFixed(2),
+    countryPill: +(dxRightCountry * px).toFixed(2),
+    globalPill: +(dxRightGlobal * px).toFixed(2),
+    datePill: +(dxRightDate * px).toFixed(2),
+    modePill: +(dxRightMode * px).toFixed(2)
+  });
+  return {
+    dxRightAvatar,
+    dxRightFlag,
+    dxRightName,
+    dxRightCountry,
+    dxRightGlobal,
+    dxRightDate,
+    dxRightMode
+  };
 }
 
 function buildPeripheralBadges(rawSvg: string): void {

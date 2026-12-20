@@ -340,6 +340,16 @@ exports.default = async function afterPack(context) {
     "utf8"
   );
 
+  const pyRuntimeBin = path.join(repoRoot, "bin", "py-runtime", "python.exe");
+  const pyRenderersRoot = path.join(repoRoot, "bin", "py-renderers");
+  const pyRendererNames = ["osu-taiko-renderer", "osu-catch-renderer", "osu-mania-renderer"];
+  const missingPy =
+    !existsSync(pyRuntimeBin) || pyRendererNames.some((name) => !existsSync(path.join(pyRenderersRoot, name)));
+  if (missingPy) {
+    console.log("Python runtime/renderers missing; running setup-py-renderers.ts...");
+    runCommand("pnpm", ["exec", "tsx", "scripts/setup-py-renderers.ts"]);
+  }
+
   console.log(
     buildSetup
       ? "[6/8] Running electron-builder (win nsis + dir target)..."
@@ -373,6 +383,16 @@ exports.default = async function afterPack(context) {
         from: path.join(repoRoot, "bin", "ffmpeg"),
         to: "runtime/bin/ffmpeg",
         filter: ["**/*", "!ffplay.exe"]
+      },
+      {
+        from: path.join(repoRoot, "bin", "py-runtime"),
+        to: "runtime/bin/py-runtime",
+        filter: ["**/*", "!**/__pycache__/**"]
+      },
+      {
+        from: path.join(repoRoot, "bin", "py-renderers"),
+        to: "runtime/bin/py-renderers",
+        filter: ["**/*", "!**/__pycache__/**"]
       },
       {
         from: path.join(repoRoot, "assets"),
@@ -446,6 +466,18 @@ exports.default = async function afterPack(context) {
     const checkPath = path.join(unpackedDir, requiredRel);
     if (!existsSync(checkPath)) {
       throw new Error(`Expected unpacked native dependency missing: ${checkPath}`);
+    }
+  }
+  const runtimeDir = path.join(releaseDir, "win-unpacked", "resources", "runtime");
+  for (const requiredRel of [
+    path.join("bin", "py-runtime", "python.exe"),
+    path.join("bin", "py-renderers", "osu-taiko-renderer"),
+    path.join("bin", "py-renderers", "osu-catch-renderer"),
+    path.join("bin", "py-renderers", "osu-mania-renderer")
+  ]) {
+    const checkPath = path.join(runtimeDir, requiredRel);
+    if (!existsSync(checkPath)) {
+      throw new Error(`Expected bundled Python runtime/renderer missing: ${checkPath}`);
     }
   }
 

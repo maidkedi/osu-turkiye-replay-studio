@@ -3,6 +3,7 @@ export * from "./songs-staging.js";
 export * from "./config-patcher.js";
 export * from "./timing.js";
 export * from "./danser-runner.js";
+export * from "./py-renderer-runner.js";
 export * from "./ffmpeg-compositor.js";
 export * from "./ffmpeg-versus-compositor.js";
 export * from "./pipeline.js";

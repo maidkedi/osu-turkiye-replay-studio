@@ -21,6 +21,12 @@ import { resolveSkinSelection } from "./osk-manager.js";
 import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
 import { runDanserPass1 } from "./danser-runner.js";
+import {
+  getEngineNameForMode,
+  resolvePythonRendererPaths,
+  runPythonModeRenderPass,
+  type PythonGameMode
+} from "./py-renderer-runner.js";
 import { computeOverlayTiming, probeVideoInfo } from "./timing.js";
 import { runFfmpegOverlayPass, type OverlayInputSpec as FfmpegOverlayInputSpec } from "./ffmpeg-compositor.js";
 
@@ -157,10 +163,56 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
   try {
     let rawVideoPath: string;
 
-    // Stage 3: danser_pass1 (15..60%)
+    // Stage 3: danser_pass1 / python mode renderer (15..60%)
+    const gameMode = context.score.gameMode ?? 0;
+    const usePythonRenderer = gameMode === 1 || gameMode === 2 || gameMode === 3;
     if (options.rawVideoOverridePath) {
       rawVideoPath = options.rawVideoOverridePath;
       emitStage("danser_pass1", 100, 60, "Using provided raw video override.");
+    } else if (usePythonRenderer) {
+      const pyMode = gameMode as PythonGameMode;
+      const engineName = getEngineNameForMode(pyMode);
+      emitStage("danser_pass1", 0, 15, `Starting ${engineName} pass…`);
+
+      const pyPaths = resolvePythonRendererPaths({
+        pythonBinPath: settings.pythonBinPath,
+        pyRenderersDir: settings.pyRenderersDir,
+        binRoot: path.resolve(path.dirname(settings.ffmpegBinPath), "..")
+      });
+      const skinCandidate =
+        preparedSkin.skinName && preparedSkin.skinName !== "default"
+          ? path.join(settings.osuSkinsDir, preparedSkin.skinName)
+          : null;
+      const pyEmitter = new EventEmitter();
+      pyEmitter.on("progress", (payload: { percent: number }) => {
+        const p = Math.min(100, Math.max(0, payload.percent));
+        emitStage("danser_pass1", p, 15 + p * 0.45, `${engineName}: ${p.toFixed(1)}%`);
+      });
+
+      const pyOut = path.join(tempOutputDir, `${slug}_raw.mp4`);
+      const pyRes = await runPythonModeRenderPass(
+        {
+          gameMode: pyMode,
+          pythonBinPath: pyPaths.pythonBinPath,
+          renderersDir: pyPaths.renderersDir,
+          ffmpegBinDir: path.dirname(settings.ffmpegBinPath),
+          replayPath: req.replayPath,
+          osuFilePath: context.beatmap.osuFilePath,
+          outputMp4Path: pyOut,
+          width: req.resolutionOverride?.width ?? 1920,
+          height: req.resolutionOverride?.height ?? 1080,
+          fps: req.resolutionOverride?.fps ?? 60,
+          encoder: settings.preferredEncoder,
+          skinDir: skinCandidate,
+          pp: context.score.pp,
+          starRating: context.beatmap.starRating,
+          showResults: true,
+          signal: options.signal
+        },
+        pyEmitter
+      );
+      rawVideoPath = pyRes.rawVideoPath;
+      emitStage("danser_pass1", 100, 60, `${engineName} complete.`);
     } else {
       emitStage("danser_pass1", 0, 15, "Starting danser recording pass…");
 

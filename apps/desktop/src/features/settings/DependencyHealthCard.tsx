@@ -20,7 +20,7 @@ interface NvencResult {
 function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium ${
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium ${
         ok
           ? "bg-emerald-500/15 text-emerald-300"
           : "bg-red-500/15 text-red-300"
@@ -89,7 +89,7 @@ export function DependencyHealthCard() {
             Bağımlılık ve Donanım Sağlığı
           </h2>
           <p className="mt-0.5 text-xs text-[#A6A199]">
-            danser-go, FFmpeg, FFprobe ve RTX 4060 NVENC donanım kodlayıcı durumu.
+            danser-go, FFmpeg, FFprobe, NVENC ve Taiko/Catch/Mania motorları.
           </p>
         </div>
 
@@ -144,7 +144,7 @@ export function DependencyHealthCard() {
           <span>Bağımlılık durumu kontrol ediliyor...</span>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {/* danser-go */}
           <div className="rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
             <div className="mb-2 flex items-center justify-between">
@@ -214,6 +214,30 @@ export function DependencyHealthCard() {
               {status?.ffmpeg.libx264Supported
                 ? "Yedek libx264 hazır"
                 : "Yedek kodlayıcı doğrulanmadı"}
+            </p>
+          </div>
+
+          {/* Python multi-mode renderers */}
+          <div className="rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#E9E4DA]">
+                <Terminal className="h-3.5 w-3.5 shrink-0 text-[#A6A199]" strokeWidth={1.5} />
+                <span className="truncate">Mod Motorları</span>
+              </span>
+              <StatusBadge
+                ok={Boolean(status?.pyRenderers?.installed)}
+                label={status?.pyRenderers?.installed ? "Hazır" : "Eksik"}
+              />
+            </div>
+            <p className="truncate font-mono text-[11px] text-[#A6A199]" title={status?.pyRenderers?.pythonPath}>
+              Python 3.12 (Taiko/Catch/Mania)
+            </p>
+            <p className="mt-1 text-[10px] text-[#6F6B64]">
+              {[
+                status?.pyRenderers?.taikoReady ? "Taiko ✓" : "Taiko ×",
+                status?.pyRenderers?.catchReady ? "Catch ✓" : "Catch ×",
+                status?.pyRenderers?.maniaReady ? "Mania ✓" : "Mania ×"
+              ].join(" · ")}
             </p>
           </div>
         </div>

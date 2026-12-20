@@ -425,6 +425,8 @@ export class RenderJobQueue {
           ppRulesetMode: payload.ppRulesetMode ?? "auto",
           platformProfile: payload.platformProfile ?? "auto",
           danserOverrides: payload.danserOverrides ?? settings.danserProfiles?.versus,
+          leftDanserOverrides: payload.leftDanserOverrides,
+          rightDanserOverrides: payload.rightDanserOverrides,
           contextOverride: payload.contextOverride
         },
         settings,

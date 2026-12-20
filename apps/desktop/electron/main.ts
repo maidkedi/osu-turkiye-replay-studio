@@ -189,6 +189,22 @@ function createMainWindow(roots: AppRoots): BrowserWindow {
           ffprobeExists: await fileExists(settings.ffprobeBinPath),
           renderConfigPath: settings.renderConfigPath,
           renderConfigExists: await fileExists(settings.renderConfigPath),
+          pythonBinPath: settings.pythonBinPath ?? roots.pythonBinPath,
+          pythonBinExists: await fileExists(settings.pythonBinPath ?? roots.pythonBinPath),
+          pyRenderersDir: settings.pyRenderersDir ?? roots.pyRenderersDir,
+          pyRenderersExists:
+            (await fileExists(settings.pythonBinPath ?? roots.pythonBinPath)) &&
+            Boolean(
+              (await fileExists(
+                path.join(settings.pyRenderersDir ?? roots.pyRenderersDir, "osu-taiko-renderer", "osu_taiko_renderer", "cli.py")
+              )) &&
+              (await fileExists(
+                path.join(settings.pyRenderersDir ?? roots.pyRenderersDir, "osu-catch-renderer", "osu_catch_renderer", "cli.py")
+              )) &&
+              (await fileExists(
+                path.join(settings.pyRenderersDir ?? roots.pyRenderersDir, "osu-mania-renderer", "osu_mania_renderer_v2", "cli.py")
+              ))
+            ),
           wasmPath: process.env.OSU_PP_WASM_PATH ?? roots.wasmPath
         };
 

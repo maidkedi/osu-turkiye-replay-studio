@@ -7,6 +7,8 @@ bin/danser/*
 !bin/danser/.gitkeep
 bin/ffmpeg/*
 !bin/ffmpeg/.gitkeep
+bin/py-runtime/
+bin/py-renderers/
 workspace/
 .cache/
 tmp/

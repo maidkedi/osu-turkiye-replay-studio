@@ -25,6 +25,37 @@ import { resolveSkinSelection } from "./osk-manager.js";
 import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
 import { runDanserPass1 } from "./danser-runner.js";
+import {
+  getEngineNameForMode,
+  resolvePythonRendererPaths,
+  runPythonModeRenderPass,
+  type PythonGameMode
+} from "./py-renderer-runner.js";
+
+function deepMergeOverrides(
+  base?: Record<string, unknown>,
+  extra?: Record<string, unknown>
+): Record<string, unknown> | undefined {
+  if (!base && !extra) return undefined;
+  const out: Record<string, unknown> = base ? structuredClone(base) : {};
+  if (!extra) return out;
+  for (const [key, val] of Object.entries(extra)) {
+    const cur = out[key];
+    if (
+      val &&
+      typeof val === "object" &&
+      !Array.isArray(val) &&
+      cur &&
+      typeof cur === "object" &&
+      !Array.isArray(cur)
+    ) {
+      out[key] = deepMergeOverrides(cur as Record<string, unknown>, val as Record<string, unknown>);
+    } else {
+      out[key] = val;
+    }
+  }
+  return out;
+}
 import { computeOverlayTiming, probeVideoInfo } from "./timing.js";
 import { runFfmpegVersusPass } from "./ffmpeg-versus-compositor.js";
 
@@ -203,7 +234,7 @@ export async function executeVersusRenderJob(
         height: slots.left.height,
         fps: req.resolution.fps
       },
-      danserOverrides: req.danserOverrides
+      danserOverrides: deepMergeOverrides(req.danserOverrides, req.leftDanserOverrides)
     }),
     createPatchedDanserConfig({
       jobId: `${safeJobId}_right`,
@@ -221,7 +252,7 @@ export async function executeVersusRenderJob(
         height: slots.right.height,
         fps: req.resolution.fps
       },
-      danserOverrides: req.danserOverrides,
+      danserOverrides: deepMergeOverrides(req.danserOverrides, req.rightDanserOverrides),
       ...(req.audioMode === "stereo_hitsounds" ? { audioOverride: { musicVolume: 0 } } : {})
     })
   ]);
@@ -229,11 +260,54 @@ export async function executeVersusRenderJob(
   emitStage("unpacking_skin", 100, 15, "Skin ve Danser profilleri hazır.");
 
   try {
-    // ── Stage 3: danser_pass1 (15..65%: Left 15..40%, Right 40..65%) ────
+    // ── Stage 3: danser_pass1 / python mode renderer (15..65%: Left 15..40%, Right 40..65%) ──
+    const leftMode = versusContext.left.context.score.gameMode ?? 0;
+    const rightMode = versusContext.right.context.score.gameMode ?? 0;
+    const pyPaths = resolvePythonRendererPaths({
+      pythonBinPath: settings.pythonBinPath,
+      pyRenderersDir: settings.pyRenderersDir,
+      binRoot: path.resolve(path.dirname(settings.ffmpegBinPath), "..")
+    });
+
     let leftRawPath: string;
     if (options.leftRawVideoOverridePath) {
       leftRawPath = options.leftRawVideoOverridePath;
       emitStage("danser_pass1", 50, 40, "Sol oyuncu video override kullanılıyor.");
+    } else if (leftMode === 1 || leftMode === 2 || leftMode === 3) {
+      const pyMode = leftMode as PythonGameMode;
+      const engineName = getEngineNameForMode(pyMode);
+      emitStage("danser_pass1", 0, 15, `Sol oyuncu ${engineName} kaydı başlıyor…`);
+      const leftEmitter = new EventEmitter();
+      leftEmitter.on("progress", (payload: { percent: number }) => {
+        const p = Math.min(100, Math.max(0, payload.percent));
+        emitStage("danser_pass1", p * 0.5, 15 + p * 0.25, `Sol ${engineName}: ${p.toFixed(1)}%`);
+      });
+      const skinCandidate =
+        leftSkin.skinName && leftSkin.skinName !== "default"
+          ? path.join(settings.osuSkinsDir, leftSkin.skinName)
+          : null;
+      const leftRes = await runPythonModeRenderPass(
+        {
+          gameMode: pyMode,
+          pythonBinPath: pyPaths.pythonBinPath,
+          renderersDir: pyPaths.renderersDir,
+          ffmpegBinDir: path.dirname(settings.ffmpegBinPath),
+          replayPath: req.leftReplayPath,
+          osuFilePath: versusContext.left.context.beatmap.osuFilePath,
+          outputMp4Path: path.join(tempOutputDir, `${slug}_left_raw.mp4`),
+          width: slots.left.width,
+          height: slots.left.height,
+          fps: req.resolution.fps,
+          encoder: settings.preferredEncoder,
+          skinDir: skinCandidate,
+          pp: versusContext.left.context.score.pp,
+          starRating: versusContext.beatmapStats.starRating,
+          showResults: false,
+          signal: options.signal
+        },
+        leftEmitter
+      );
+      leftRawPath = leftRes.rawVideoPath;
     } else {
       emitStage("danser_pass1", 0, 15, "Sol oyuncu Danser kaydı başlıyor…");
       const leftEmitter = new EventEmitter();
@@ -270,6 +344,42 @@ export async function executeVersusRenderJob(
     if (options.rightRawVideoOverridePath) {
       rightRawPath = options.rightRawVideoOverridePath;
       emitStage("danser_pass1", 100, 65, "Sağ oyuncu video override kullanılıyor.");
+    } else if (rightMode === 1 || rightMode === 2 || rightMode === 3) {
+      const pyMode = rightMode as PythonGameMode;
+      const engineName = getEngineNameForMode(pyMode);
+      emitStage("danser_pass1", 50, 40, `Sağ oyuncu ${engineName} kaydı başlıyor…`);
+      const rightEmitter = new EventEmitter();
+      rightEmitter.on("progress", (payload: { percent: number }) => {
+        const p = Math.min(100, Math.max(0, payload.percent));
+        emitStage("danser_pass1", 50 + p * 0.5, 40 + p * 0.25, `Sağ ${engineName}: ${p.toFixed(1)}%`);
+      });
+      const skinCandidate =
+        rightSkin.skinName && rightSkin.skinName !== "default"
+          ? path.join(settings.osuSkinsDir, rightSkin.skinName)
+          : null;
+      const rightRes = await runPythonModeRenderPass(
+        {
+          gameMode: pyMode,
+          pythonBinPath: pyPaths.pythonBinPath,
+          renderersDir: pyPaths.renderersDir,
+          ffmpegBinDir: path.dirname(settings.ffmpegBinPath),
+          replayPath: req.rightReplayPath,
+          osuFilePath: versusContext.right.context.beatmap.osuFilePath,
+          outputMp4Path: path.join(tempOutputDir, `${slug}_right_raw.mp4`),
+          width: slots.right.width,
+          height: slots.right.height,
+          fps: req.resolution.fps,
+          encoder: settings.preferredEncoder,
+          skinDir: skinCandidate,
+          pp: versusContext.right.context.score.pp,
+          starRating: versusContext.beatmapStats.starRating,
+          showResults: false,
+          signal: options.signal
+        },
+        rightEmitter
+      );
+      rightRawPath = rightRes.rawVideoPath;
+      emitStage("danser_pass1", 100, 65, "Her iki oyuncu kaydı tamamlandı.");
     } else {
       emitStage("danser_pass1", 50, 40, "Sağ oyuncu Danser kaydı başlıyor…");
       const rightEmitter = new EventEmitter();

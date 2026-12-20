@@ -34,3 +34,20 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## `ppy/osu-web` (Official Mod Icon SVGs)
+- Upstream: `https://github.com/ppy/osu-web` (`public/images/badges/mods/*`)
+- License: MIT License
+- Usage: Official hexagon blank (`blanks/mod-icon.svg`) and mod glyphs rendered to `assets/mods/*.png` via `scripts/sync-osu-mods.ts`.
+
+## R3D Multi-Mode Replay Renderers (Taiko, Catch, Mania)
+Packaged separately under `resources/runtime/bin/py-renderers/` and invoked as external subprocesses alongside a standalone CPython 3.12 runtime:
+- `osu-taiko-renderer`: `https://github.com/R3dWolfie/osu-taiko-renderer` — AGPL-3.0-or-later
+- `osu-catch-renderer`: `https://github.com/R3dWolfie/osu-catch-renderer` — AGPL-3.0-or-later
+- `osu-mania-renderer`: `https://github.com/R3dWolfie/osu-mania-renderer` — AGPL-3.0-or-later
+- Full upstream `LICENSE` and `COPYRIGHT` files are preserved inside each bundled renderer directory.
+
+## `python-build-standalone` / CPython 3.12
+- Upstream: `https://github.com/astral-sh/python-build-standalone` (release `20261215`)
+- License: Python Software Foundation License Version 2 (PSF-2.0)
+- Bundled Python packages (`moderngl`, `osrparse`, `Pillow`, `numpy`, `soundfile`) retain their respective upstream licenses inside `site-packages`.

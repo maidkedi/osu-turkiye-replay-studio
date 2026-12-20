@@ -148,6 +148,8 @@ export interface EnqueueVersusJobPayload {
   ppRulesetMode?: PpRulesetMode;
   platformProfile?: PlatformProfile;
   danserOverrides?: Record<string, unknown>;
+  leftDanserOverrides?: Record<string, unknown>;
+  rightDanserOverrides?: Record<string, unknown>;
   outputDir?: string;
   slug?: string;
   contextOverride: VersusRenderContext;

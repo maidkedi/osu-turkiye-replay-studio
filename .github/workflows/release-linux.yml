@@ -59,6 +59,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Setup portable Python 3.12 and Taiko/Catch/Mania renderers
+        run: pnpm setup:py-renderers
+
       - name: Build Linux x64 AppImage & tar.gz
         run: pnpm package:linux
 
@@ -87,6 +90,12 @@ jobs:
 
           echo "--- danser-cli -h ---"
           LD_LIBRARY_PATH="$DANSER_DIR" "$DANSER" -h 2>&1 | head -n 20 || true
+
+          PY_BIN="$UNPACKED/resources/runtime/bin/py-runtime/bin/python3"
+          PY_REND="$UNPACKED/resources/runtime/bin/py-renderers"
+          echo "--- Verify bundled Python 3.12 + Taiko/Catch/Mania imports ---"
+          PYTHONPATH="$PY_REND/osu-taiko-renderer:$PY_REND/osu-catch-renderer:$PY_REND/osu-mania-renderer" \
+            "$PY_BIN" -c "import moderngl, osrparse, PIL, numpy, soundfile, osu_taiko_renderer, osu_catch_renderer, osu_mania_renderer_v2; print('LINUX_PY_RENDERERS_OK')"
 
       - name: Run real packaged Linux Electron smoke test from /tmp
         run: |
@@ -149,6 +158,10 @@ jobs:
           grep -q '/OsuReplayStudio$' /tmp/tar-list.txt
           grep -q '/resources/runtime/bin/danser/danser-cli$' /tmp/tar-list.txt
           grep -q '/resources/runtime/bin/ffmpeg/ffmpeg$' /tmp/tar-list.txt
+          grep -q '/resources/runtime/bin/py-runtime/bin/python3$' /tmp/tar-list.txt
+          grep -q '/resources/runtime/bin/py-renderers/osu-taiko-renderer/' /tmp/tar-list.txt
+          grep -q '/resources/runtime/bin/py-renderers/osu-catch-renderer/' /tmp/tar-list.txt
+          grep -q '/resources/runtime/bin/py-renderers/osu-mania-renderer/' /tmp/tar-list.txt
           grep -q '/resources/runtime/rosu-pp-202607/rosu_pp_202607\.wasm$' /tmp/tar-list.txt
           rm -f /tmp/tar-list.txt
           echo "ARCHIVE_CHECKS_OK"

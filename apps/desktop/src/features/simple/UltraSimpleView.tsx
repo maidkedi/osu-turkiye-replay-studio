@@ -27,6 +27,11 @@ import { DEFAULT_TIMING } from "../dashboard/defaults";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
 import { countOverrideLeaves } from "../danser/danser-helpers";
 import {
+  CursorSizeControl,
+  applyCursorScale,
+  readCursorScale
+} from "../danser/CursorSizeControl";
+import {
   AUDIO_MODE_OPTIONS,
   BACKGROUND_PRESET_OPTIONS,
   buildVersusRenderContext,
@@ -934,6 +939,34 @@ export function UltraSimpleView({
               </button>
             </div>
           )}
+
+          {(() => {
+            const profileKey = simpleMode === "versus" ? "versus" : "solo";
+            const currentProfile = settingsRef.current.danserProfiles?.[profileKey];
+            return (
+              <div className="rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-4 py-3">
+                <CursorSizeControl
+                  label={simpleMode === "versus" ? "İmleç boyutu (1v1 Standard)" : "İmleç boyutu (Standard)"}
+                  compact
+                  value={readCursorScale(currentProfile)}
+                  onChange={(nextScale) => {
+                    const prevProfiles = settingsRef.current.danserProfiles ?? { solo: {}, versus: {} };
+                    const nextProfile = applyCursorScale(currentProfile, nextScale);
+                    const updated: AppSettings = {
+                      ...settingsRef.current,
+                      danserProfiles: {
+                        ...prevProfiles,
+                        [profileKey]: nextProfile
+                      }
+                    };
+                    settingsRef.current = updated;
+                    onSettingsChange?.(updated);
+                    void window.osuStudio.settings.save(updated).catch(() => {});
+                  }}
+                />
+              </div>
+            );
+          })()}
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button

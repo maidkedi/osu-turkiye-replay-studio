@@ -32,6 +32,12 @@ import { DropZoneCard } from "./DropZoneCard";
 import { LivePreviewPanel } from "./LivePreviewPanel";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
 import { countOverrideLeaves } from "../danser/danser-helpers";
+import {
+  CursorSizeControl,
+  applyCursorScale,
+  formatGameModeBadge,
+  readCursorScale
+} from "../danser/CursorSizeControl";
 
 export interface DashboardViewProps {
   onNavigateToQueue?: () => void;
@@ -785,6 +791,9 @@ export function DashboardView({
         <div className="flex min-w-0 items-center gap-4">
           <h1 className="text-[15px] font-semibold text-[#E9E4DA]">Tekli render</h1>
           <div className="hidden items-center gap-2 font-mono text-[11px] tabular-nums text-[#A6A199] sm:flex">
+            <span className="rounded border border-[rgba(233,228,218,0.12)] bg-[#1B1F23] px-1.5 py-0.5 text-[10px] font-medium text-[#E9E4DA]">
+              {formatGameModeBadge(context.score.gameMode).label}
+            </span>
             <span className="text-[#E9E4DA]">{Math.round(context.score.pp)}pp</span>
             <span className="text-[#6F6B64]">·</span>
             <span>{context.beatmap.starRating.toFixed(2)}★</span>
@@ -1453,6 +1462,28 @@ export function DashboardView({
               <p className="mt-1.5 text-[11px] text-[#6F6B64]">
                 Boş bırakıldığında gizlenir
               </p>
+            </div>
+
+            <div className="border-t border-[rgba(233,228,218,0.08)] pt-4">
+              <CursorSizeControl
+                label="İmleç boyutu (Danser)"
+                value={readCursorScale(danserOverrides)}
+                disabled={!formatGameModeBadge(context.score.gameMode).isStandard}
+                disabledReason={`${formatGameModeBadge(context.score.gameMode).label} modunda otomatik ${formatGameModeBadge(context.score.gameMode).engine} kullanılır.`}
+                onChange={(nextScale) => {
+                  const updated = applyCursorScale(danserOverrides, nextScale);
+                  setDanserOverrides(updated);
+                  void window.osuStudio.settings.get().then((s) =>
+                    window.osuStudio.settings.save({
+                      ...s,
+                      danserProfiles: {
+                        solo: updated,
+                        versus: s.danserProfiles?.versus ?? {}
+                      }
+                    })
+                  ).catch(() => {});
+                }}
+              />
             </div>
 
             <div className="border-t border-[rgba(233,228,218,0.08)] pt-4">

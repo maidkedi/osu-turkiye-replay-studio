@@ -56,6 +56,9 @@ export type PpRulesetMode = z.infer<typeof PpRulesetModeSchema>;
 export const PpRulesetSchema = z.enum(["stable", "lazer"]);
 export type PpRuleset = z.infer<typeof PpRulesetSchema>;
 
+export const OsuGameModeSchema = z.number().int().min(0).max(3);
+export type OsuGameMode = z.infer<typeof OsuGameModeSchema>;
+
 export const RenderScoreSchema = z.object({
   mods: z.array(z.string()),
   modsBitmask: z.number().int().nonnegative(),
@@ -68,6 +71,7 @@ export const RenderScoreSchema = z.object({
   nMiss: z.number().int().nonnegative(),
   grade: OsuGradeSchema,
   totalScore: z.number().int().nonnegative(),
+  gameMode: OsuGameModeSchema.default(0).optional(),
   ppEngine: z.string().optional(),
   ruleset: PpRulesetSchema.optional(),
   ppRulesetMode: PpRulesetModeSchema.optional(),
@@ -455,7 +459,9 @@ export const AppSettingsSchema = z.object({
   ultraSimpleLastMode: z.enum(["solo", "versus"]).optional(),
   ultraSimpleLastHudBundlePath: z.string().nullable().optional(),
   ultraSimpleLastThumbnailBundlePath: z.string().nullable().optional(),
-  danserProfiles: DanserProfilesSchema.optional()
+  danserProfiles: DanserProfilesSchema.optional(),
+  pythonBinPath: z.string().optional(),
+  pyRenderersDir: z.string().optional()
 });
 export type AppSettings = z.infer<typeof AppSettingsSchema>;
 
@@ -522,7 +528,16 @@ export const BootstrapStatusSchema = z.object({
     modCount: z.number().int().nonnegative(),
     gradeCount: z.number().int().nonnegative(),
     flagCount: z.number().int().nonnegative()
-  })
+  }),
+  pyRenderers: z
+    .object({
+      installed: z.boolean(),
+      pythonPath: z.string(),
+      taikoReady: z.boolean(),
+      catchReady: z.boolean(),
+      maniaReady: z.boolean()
+    })
+    .optional()
 });
 export type BootstrapStatus = z.infer<typeof BootstrapStatusSchema>;
 
@@ -624,6 +639,8 @@ export const VersusRenderJobRequestSchema = z.object({
   ppRulesetMode: PpRulesetModeSchema.optional(),
   platformProfile: PlatformProfileSchema.default("auto"),
   danserOverrides: DanserOverridesSchema.optional(),
+  leftDanserOverrides: DanserOverridesSchema.optional(),
+  rightDanserOverrides: DanserOverridesSchema.optional(),
   contextOverride: VersusRenderContextSchema.optional()
 });
 export type VersusRenderJobRequest = z.infer<typeof VersusRenderJobRequestSchema>;

@@ -557,6 +557,16 @@ exports.default = async function afterPack(context) {
         filter: ["**/*", "!ffplay", "!ffplay.exe"]
       },
       {
+        from: path.join(repoRoot, "bin", "py-runtime"),
+        to: "runtime/bin/py-runtime",
+        filter: ["**/*"]
+      },
+      {
+        from: path.join(repoRoot, "bin", "py-renderers"),
+        to: "runtime/bin/py-renderers",
+        filter: ["**/*", "!**/__pycache__/**"]
+      },
+      {
         from: path.join(repoRoot, "assets"),
         to: "runtime/assets",
         filter: ["**/*"]

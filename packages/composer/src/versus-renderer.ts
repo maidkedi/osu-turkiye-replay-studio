@@ -34,13 +34,21 @@ function clipExactSvgPath(
   ctx: Canvas2DContext,
   svgPathD: string,
   canvasWidth: number,
-  canvasHeight: number
+  canvasHeight: number,
+  dx1080 = 0
 ): void {
   const sx = canvasWidth / SVG_VIEW_W;
   const sy = canvasHeight / SVG_VIEW_H;
+  const dxPx = dx1080 * (canvasWidth / 1920);
+  if (dxPx !== 0) {
+    ctx.translate(dxPx, 0);
+  }
   ctx.scale(sx, sy);
   (ctx as unknown as { clip(path: Path2D): void }).clip(new Path2D(svgPathD));
   ctx.scale(1 / sx, 1 / sy);
+  if (dxPx !== 0) {
+    ctx.translate(-dxPx, 0);
+  }
 }
 
 export interface VersusVideoSlot {
@@ -88,10 +96,30 @@ export function getVersusVideoSlots(resolution: {
   };
 }
 
-const DEFAULT_FONT = "Metropolis-Bold, Metropolis, Segoe UI, Inter, Arial, sans-serif";
-const REGULAR_FONT = "Metropolis-Regular, Metropolis, Segoe UI, Inter, Arial, sans-serif";
-const BLACK_FONT = "Metropolis-Black, Metropolis, Segoe UI, Inter, Arial, sans-serif";
-const MEDIUM_FONT = "Metropolis-Medium, Metropolis, Segoe UI, Inter, Arial, sans-serif";
+// Exact registered @napi-rs/canvas Metropolis font faces (weights match OTF OS/2 tables so zero faux-bolding)
+const BOLD_FONT = "Metropolis-Bold, Metropolis, Segoe UI, Arial, sans-serif";
+const SEMIBOLD_FONT = "Metropolis-SemiBold, Metropolis, Segoe UI, Arial, sans-serif";
+const MEDIUM_FONT = "Metropolis-Medium, Metropolis, Segoe UI, Arial, sans-serif";
+const REGULAR_ITALIC_FONT = "Metropolis-RegularItalic, Metropolis, Segoe UI, Arial, sans-serif";
+const BOLD_ITALIC_FONT = "Metropolis-BoldItalic, Metropolis, Segoe UI, Arial, sans-serif";
+const BLACK_ITALIC_FONT = "Metropolis-BlackItalic, Metropolis, Segoe UI, Arial, sans-serif";
+
+// Right-side horizontal mirror shifts (1080p px) matching scripts/build-1v1-assets.ts
+const RIGHT_SHIFT_AVATAR = 6.58;
+const RIGHT_SHIFT_FLAG = 26.38;
+
+function modeToAssetSlug(gameMode: number | undefined): "osu" | "taiko" | "catch" | "mania" {
+  switch (gameMode) {
+    case 1:
+      return "taiko";
+    case 2:
+      return "catch";
+    case 3:
+      return "mania";
+    default:
+      return "osu";
+  }
+}
 
 function formatNumber(n: number | null | undefined): string {
   if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return "";
@@ -176,6 +204,7 @@ function drawAutoText(
     minFontSize?: number;
     fontFamily?: string;
     weight?: number;
+    italic?: boolean;
     color: string;
     align?: "left" | "center" | "right";
     baseline?: "top" | "middle" | "bottom";
@@ -187,15 +216,16 @@ function drawAutoText(
   if (!trimmed) return;
 
   const weight = options.weight ?? 700;
-  const family = options.fontFamily ?? DEFAULT_FONT;
+  const italicPrefix = options.italic ? "italic " : "";
+  const family = options.fontFamily ?? (options.italic ? BOLD_ITALIC_FONT : BOLD_FONT);
   const minSize = options.minFontSize ?? Math.max(10, Math.round(options.fontSize * 0.45));
   let fontSize = options.fontSize;
 
   ctx.save();
-  ctx.font = `${weight} ${fontSize}px ${family}`;
+  ctx.font = `${italicPrefix}${weight} ${fontSize}px ${family}`;
   while (fontSize > minSize && ctx.measureText(trimmed).width > options.maxWidth) {
     fontSize -= 1;
-    ctx.font = `${weight} ${fontSize}px ${family}`;
+    ctx.font = `${italicPrefix}${weight} ${fontSize}px ${family}`;
   }
 
   ctx.textAlign = options.align ?? "left";
@@ -385,21 +415,24 @@ export async function composeVersusOverlay(
     x: number,
     y: number,
     w: number,
-    h: number
+    h: number,
+    dx1080 = 0
   ) => {
     const img = await tryLoadImage(avatarPath);
     ctx.save();
-    clipExactSvgPath(ctx, svgPathD, width, height);
+    clipExactSvgPath(ctx, svgPathD, width, height, dx1080);
     ctx.fillStyle = "#23292e";
-    ctx.fillRect((x - 2) * s, (y - 2) * s, (w + 4) * s, (h + 4) * s);
+    ctx.fillRect((x + dx1080 - 2) * s, (y - 2) * s, (w + 4) * s, (h + 4) * s);
     if (img) {
-      drawCoverImage(ctx, img, (x - 2) * s, (y - 2) * s, (w + 4) * s, (h + 4) * s);
+      drawCoverImage(ctx, img, (x + dx1080 - 2) * s, (y - 2) * s, (w + 4) * s, (h + 4) * s);
     } else {
       drawAutoText(ctx, "osu!", {
-        x: (x + w / 2) * s,
+        x: (x + dx1080 + w / 2) * s,
         y: (y + h / 2) * s,
         maxWidth: w * s * 0.7,
         fontSize: 30 * s,
+        fontFamily: BOLD_FONT,
+        weight: 700,
         color: "rgba(233,228,218,0.4)",
         align: "center"
       });
@@ -407,17 +440,18 @@ export async function composeVersusOverlay(
     ctx.restore();
   };
 
-  await drawSlantedAvatar(versusContext.left.context.player.avatarPath, PATH_LEFT_AVATAR, 63.51, 27.58, 212.73, 131.73);
-  await drawSlantedAvatar(versusContext.right.context.player.avatarPath, PATH_RIGHT_AVATAR, 1637.19, 27.58, 212.73, 131.73);
+  await drawSlantedAvatar(versusContext.left.context.player.avatarPath, PATH_LEFT_AVATAR, 63.51, 27.58, 212.73, 131.73, 0);
+  await drawSlantedAvatar(versusContext.right.context.player.avatarPath, PATH_RIGHT_AVATAR, 1637.19, 27.58, 212.73, 131.73, RIGHT_SHIFT_AVATAR);
 
-  // 5. Country flags clipped upright to exact path9 / path60 vector contours
+  // 5. Country flags clipped upright to exact path9 / path60 vector contours (mirrored)
   const drawSlantedFlag = async (
     countryCode: string,
     svgPathD: string,
     x: number,
     y: number,
     w: number,
-    h: number
+    h: number,
+    dx1080 = 0
   ) => {
     const cc = (countryCode || "TR").toLowerCase();
     const candidates = [
@@ -450,26 +484,40 @@ export async function composeVersusOverlay(
       }
     }
     ctx.save();
-    clipExactSvgPath(ctx, svgPathD, width, height);
+    clipExactSvgPath(ctx, svgPathD, width, height, dx1080);
     ctx.fillStyle = "#e30d40";
-    ctx.fillRect((x - 2) * s, (y - 2) * s, (w + 4) * s, (h + 4) * s);
+    ctx.fillRect((x + dx1080 - 2) * s, (y - 2) * s, (w + 4) * s, (h + 4) * s);
     if (img) {
-      drawCoverImage(ctx, img, (x - 2) * s, (y - 2) * s, (w + 4) * s, (h + 4) * s);
+      drawCoverImage(ctx, img, (x + dx1080 - 2) * s, (y - 2) * s, (w + 4) * s, (h + 4) * s);
     }
     ctx.restore();
   };
 
-  await drawSlantedFlag(versusContext.left.context.player.countryCode, PATH_LEFT_FLAG, 252.21, 99.2, 85.07, 52.68);
-  await drawSlantedFlag(versusContext.right.context.player.countryCode, PATH_RIGHT_FLAG, 1556.34, 99.2, 85.07, 52.68);
+  await drawSlantedFlag(versusContext.left.context.player.countryCode, PATH_LEFT_FLAG, 252.21, 99.2, 85.07, 52.68, 0);
+  await drawSlantedFlag(versusContext.right.context.player.countryCode, PATH_RIGHT_FLAG, 1556.34, 99.2, 85.07, 52.68, RIGHT_SHIFT_FLAG);
 
-  // 6. Static foreground PNG from 1v1 overlay.cdr (pills, bezels, Standard icons, video frames, osu!TR logo)
+  // 6. Static foreground PNG from 1v1 overlay.cdr (mirrored pills, bezels, video frames, osu!TR logo)
   const fgPath = path.join(options.assetsRoot, "versus", "versus_overlay_fg.png");
   const fgImg = await tryLoadImage(fgPath);
   if (fgImg) {
     ctx.drawImage(fgImg, 0, 0, width, height);
   }
 
-  // 7. Peripheral equipment badges (auto from osu! API playstyle, exact CDR coordinates)
+  // 6b. Dynamic gamemode icons (auto from .osr gameMode: osu / taiko / catch / mania)
+  const leftModeSlug = modeToAssetSlug(versusContext.left.context.score.gameMode);
+  const rightModeSlug = modeToAssetSlug(versusContext.right.context.score.gameMode);
+  for (const modeFile of [
+    `mode_left_${leftModeSlug}.png`,
+    `mode_right_${rightModeSlug}.png`,
+    `mode_map_${leftModeSlug}.png`
+  ]) {
+    const modeImg = await tryLoadImage(path.join(options.assetsRoot, "versus", modeFile));
+    if (modeImg) {
+      ctx.drawImage(modeImg, 0, 0, width, height);
+    }
+  }
+
+  // 7. Peripheral equipment badges (strictly mirrored about x=960)
   const badgeVisualH = 46.12;
   const badgeTop = 120.25;
 
@@ -496,8 +544,8 @@ export async function composeVersusOverlay(
   const rightPlaystyle = BADGE_ORDER_RIGHT.filter((p) =>
     versusContext.right.playstyle.includes(p)
   );
-  // Right-most edge of right keyboard badge = 1278.25 + 133.94 = 1412.19
-  let rightEdge = 1412.19;
+  // Mirror exact left start x=462.65 -> right outer edge = 1920 - 462.65 = 1457.35
+  let rightEdge = 1920 - 462.65;
   for (let i = rightPlaystyle.length - 1; i >= 0; i -= 1) {
     const kind = rightPlaystyle[i]!;
     const bp = path.join(options.assetsRoot, "versus", `badge_right_${kind}.png`);
@@ -513,176 +561,174 @@ export async function composeVersusOverlay(
         (badgeVisualH + 2 * BADGE_PAD_1080) * s
       );
     }
-    rightEdge = drawVisX + 12.34;
+    rightEdge = drawVisX + 10.39;
   }
 
-  // 8. Typography — exact CDR Metropolis pill positions (1080p baseline scaled by s)
+  // 8. Typography — strictly symmetric Metropolis SemiBold (upright pills) + BoldItalic (dates)
   const leftPlayer = versusContext.left.context.player;
   const rightPlayer = versusContext.right.context.player;
 
-  // Left username (cream bar path3: x=231.7..636.5, mode icon ends ~335, global pill starts ~518.7 -> keep clear inside 340..516)
+  // Left username (center=430.5, safe width=164 between mode icon & global rank pill)
   drawAutoText(ctx, leftPlayer.username, {
-    x: 428 * s,
-    y: 64 * s,
-    maxWidth: 176 * s,
-    fontSize: 28 * s,
-    minFontSize: 14 * s,
-    fontFamily: MEDIUM_FONT,
+    x: 430.5 * s,
+    y: 66 * s,
+    maxWidth: 164 * s,
+    fontSize: 27 * s,
+    minFontSize: 13 * s,
+    fontFamily: SEMIBOLD_FONT,
     weight: 600,
     color: "#23292e",
     align: "center"
   });
 
-  // Left global rank (crimson pill path12: x=518.7..714.7, y=71.6..108.3)
+  // Left global rank (center=616.75, mirror of 1303.25)
   const leftGlobalRankStr = formatNumber(leftPlayer.globalRank);
   if (leftGlobalRankStr) {
     drawAutoText(ctx, `#${leftGlobalRankStr}`, {
-      x: 616 * s,
+      x: 616.75 * s,
       y: 90 * s,
-      maxWidth: 168 * s,
-      fontSize: 28 * s,
-      minFontSize: 15 * s,
-      fontFamily: MEDIUM_FONT,
+      maxWidth: 164 * s,
+      fontSize: 27 * s,
+      minFontSize: 14 * s,
+      fontFamily: SEMIBOLD_FONT,
       weight: 600,
       color: "#e9e4da",
       align: "center"
     });
   }
 
-  // Left country rank (cream pill path5: x=305.8..478.9, y=110..147.7, flag ends ~337)
+  // Left country rank (center=408, mirror of 1512)
   const leftCountryRankStr = formatNumber(leftPlayer.countryRank);
   if (leftCountryRankStr) {
     drawAutoText(ctx, `#${leftCountryRankStr}`, {
-      x: 400 * s,
+      x: 408 * s,
       y: 129 * s,
-      maxWidth: 112 * s,
-      fontSize: 27 * s,
+      maxWidth: 118 * s,
+      fontSize: 26 * s,
       minFontSize: 14 * s,
-      fontFamily: MEDIUM_FONT,
+      fontFamily: SEMIBOLD_FONT,
       weight: 600,
       color: "#23292e",
       align: "center"
     });
   }
 
-  // Left replay date pill (path189: x=741.9..881.5, y=166.9..193.1)
+  // Left replay date pill (center=811.68, mirror of 1108.32) — Metropolis Italic
   if (versusContext.left.replayDateText.trim()) {
     drawAutoText(ctx, versusContext.left.replayDateText.trim(), {
-      x: 811.7 * s,
-      y: 180.5 * s,
+      x: 811.68 * s,
+      y: 180.2 * s,
       maxWidth: 116 * s,
-      fontSize: 17 * s,
+      fontSize: 16.5 * s,
       minFontSize: 11 * s,
-      fontFamily: MEDIUM_FONT,
-      weight: 600,
+      fontFamily: BOLD_ITALIC_FONT,
+      weight: 700,
+      italic: true,
       color: "#23292e",
       align: "center"
     });
   }
 
-  // Right username (dark bar path54: x=1300..1705, global pill ends ~1400, mode badge ~1577 -> keep clear inside 1402..1570)
+  // Right username (exact mirror: 1920 - 430.5 = 1489.5)
   drawAutoText(ctx, rightPlayer.username, {
-    x: 1486 * s,
-    y: 64 * s,
-    maxWidth: 168 * s,
-    fontSize: 28 * s,
-    minFontSize: 14 * s,
-    fontFamily: MEDIUM_FONT,
+    x: 1489.5 * s,
+    y: 66 * s,
+    maxWidth: 164 * s,
+    fontSize: 27 * s,
+    minFontSize: 13 * s,
+    fontFamily: SEMIBOLD_FONT,
     weight: 600,
     color: "#e9e4da",
     align: "center"
   });
 
-  // Right global rank (cream pill path63: x=1204..1400, y=71.6..108.3)
+  // Right global rank (exact mirror: 1920 - 616.75 = 1303.25)
   const rightGlobalRankStr = formatNumber(rightPlayer.globalRank);
   if (rightGlobalRankStr) {
     drawAutoText(ctx, `#${rightGlobalRankStr}`, {
-      x: 1302 * s,
+      x: 1303.25 * s,
       y: 90 * s,
-      maxWidth: 168 * s,
-      fontSize: 28 * s,
-      minFontSize: 15 * s,
-      fontFamily: MEDIUM_FONT,
+      maxWidth: 164 * s,
+      fontSize: 27 * s,
+      minFontSize: 14 * s,
+      fontFamily: SEMIBOLD_FONT,
       weight: 600,
       color: "#23292e",
       align: "center"
     });
   }
 
-  // Right country rank (dark pill path56: x=1411..1584, y=110..147.7, flag starts ~1556)
+  // Right country rank (exact mirror: 1920 - 408 = 1512)
   const rightCountryRankStr = formatNumber(rightPlayer.countryRank);
   if (rightCountryRankStr) {
     drawAutoText(ctx, `#${rightCountryRankStr}`, {
-      x: 1484 * s,
+      x: 1512 * s,
       y: 129 * s,
-      maxWidth: 112 * s,
-      fontSize: 27 * s,
+      maxWidth: 118 * s,
+      fontSize: 26 * s,
       minFontSize: 14 * s,
-      fontFamily: MEDIUM_FONT,
+      fontFamily: SEMIBOLD_FONT,
       weight: 600,
       color: "#e9e4da",
       align: "center"
     });
   }
 
-  // Right replay date pill (path184: x=1031.9..1171.5, y=166.9..193.1)
+  // Right replay date pill (exact mirror: 1920 - 811.68 = 1108.32) — Metropolis Italic
   if (versusContext.right.replayDateText.trim()) {
     drawAutoText(ctx, versusContext.right.replayDateText.trim(), {
-      x: 1101.7 * s,
-      y: 180.5 * s,
+      x: 1108.32 * s,
+      y: 180.2 * s,
       maxWidth: 116 * s,
-      fontSize: 17 * s,
+      fontSize: 16.5 * s,
       minFontSize: 11 * s,
-      fontFamily: MEDIUM_FONT,
-      weight: 600,
+      fontFamily: BOLD_ITALIC_FONT,
+      weight: 700,
+      italic: true,
       color: "#23292e",
       align: "center"
     });
   }
 
-  // Bottom-left beatmap info card
+  // Bottom-left beatmap info card — clean Metropolis SemiBold/Medium
   const mapInfo = versusContext.left.context.beatmap;
   const mapTitleText = `${mapInfo.artist} - ${mapInfo.title} [${mapInfo.version}]`;
-  // Title bar (path84: x=116.7..639.3, y=898..925.8, icon ends ~149)
   drawAutoText(ctx, mapTitleText, {
     x: 158 * s,
     y: 912 * s,
     maxWidth: 462 * s,
-    fontSize: 17.5 * s,
+    fontSize: 17 * s,
     minFontSize: 11 * s,
-    fontFamily: DEFAULT_FONT,
-    weight: 700,
+    fontFamily: SEMIBOLD_FONT,
+    weight: 600,
     color: "#23292e",
     align: "left"
   });
 
-  // Star rating pill (path45: x=97.3..201.8, y=948.1..975.9, star icon ends ~128)
   drawAutoText(ctx, versusContext.beatmapStats.starRating.toFixed(2), {
     x: 162 * s,
     y: 962.5 * s,
     maxWidth: 66 * s,
-    fontSize: 21 * s,
+    fontSize: 20.5 * s,
     minFontSize: 13 * s,
-    fontFamily: DEFAULT_FONT,
+    fontFamily: BOLD_FONT,
     weight: 700,
     color: "#23292e",
     align: "center"
   });
 
-  // BPM pill (path119: x=49.5..183.4, y=993.5..1030.2)
   drawAutoText(ctx, `BPM:${formatStat(versusContext.beatmapStats.bpm)}`, {
     x: 116 * s,
     y: 1012 * s,
     maxWidth: 114 * s,
-    fontSize: 20 * s,
+    fontSize: 19.5 * s,
     minFontSize: 12 * s,
-    fontFamily: DEFAULT_FONT,
-    weight: 700,
+    fontFamily: SEMIBOLD_FONT,
+    weight: 600,
     color: "#23292e",
     align: "center"
   });
 
-  // HP / OD / AR / CS pills (path103/107/111/115)
   const statPills: Array<{ label: string; centerX: number }> = [
     { label: `HP:${formatStat(versusContext.beatmapStats.hp)}`, centerX: 543.7 },
     { label: `OD:${formatStat(versusContext.beatmapStats.od)}`, centerX: 634.0 },
@@ -694,10 +740,10 @@ export async function composeVersusOverlay(
       x: pill.centerX * s,
       y: 1012 * s,
       maxWidth: 78 * s,
-      fontSize: 19 * s,
+      fontSize: 18.5 * s,
       minFontSize: 12 * s,
-      fontFamily: DEFAULT_FONT,
-      weight: 700,
+      fontFamily: SEMIBOLD_FONT,
+      weight: 600,
       color: "#23292e",
       align: "center"
     });
@@ -766,15 +812,16 @@ export async function composeVersusThumbnail(
     ctx.drawImage(frameImg, 0, 0, width, height);
   }
 
-  // 4. Top-right star rating (Figma 1865:6358 at 1060..1250, y=30..90)
+  // 4. Top-right star rating (Figma 1865:6358 at 1060..1250, y=30..90) — Metropolis BoldItalic
   drawAutoText(ctx, `${versusContext.beatmapStats.starRating.toFixed(2)}*`, {
     x: 1155,
     y: 61,
     maxWidth: 150,
     fontSize: 40,
     minFontSize: 22,
-    fontFamily: DEFAULT_FONT,
+    fontFamily: BOLD_ITALIC_FONT,
     weight: 700,
+    italic: true,
     color: "#E9E4DA",
     align: "center"
   });
@@ -822,12 +869,12 @@ export async function composeVersusThumbnail(
   const rp = versusContext.right.context.player;
   const textShadow = { color: "rgba(0,0,0,0.85)", blur: 28, offsetX: 0, offsetY: 2 };
 
-  // Measure real "VS" half-width so long ranks auto-shrink with a clean gap before hitting VS.
+  // Measure real italic "VS" half-width so long ranks auto-shrink with a clean gap before hitting VS.
   ctx.save();
-  ctx.font = `900 132px ${BLACK_FONT}`;
+  ctx.font = `italic 900 132px ${BLACK_ITALIC_FONT}`;
   const vsHalfW = Math.ceil(ctx.measureText("VS").width / 2);
   ctx.restore();
-  const vsGap = 22;
+  const vsGap = 24;
   const leftRankMaxW = Math.max(100, (640 - vsHalfW - vsGap) - 352);
   const rightRankMaxW = Math.max(100, 928 - (640 + vsHalfW + vsGap));
 
@@ -837,8 +884,9 @@ export async function composeVersusThumbnail(
     maxWidth: 540,
     fontSize: 72,
     minFontSize: 26,
-    fontFamily: DEFAULT_FONT,
+    fontFamily: BOLD_ITALIC_FONT,
     weight: 700,
+    italic: true,
     color: "#E9E4DA",
     align: "left",
     shadow: textShadow
@@ -851,22 +899,24 @@ export async function composeVersusThumbnail(
     maxWidth: leftRankMaxW,
     fontSize: 52,
     minFontSize: 20,
-    fontFamily: DEFAULT_FONT,
+    fontFamily: BOLD_ITALIC_FONT,
     weight: 700,
+    italic: true,
     color: "#E9E4DA",
     align: "left",
     shadow: textShadow
   });
 
-  // Center VS (Figma 1865:6354)
+  // Center VS (Figma 1865:6354) — Metropolis BlackItalic
   drawAutoText(ctx, "VS", {
     x: 640,
     y: 247,
-    maxWidth: 210,
+    maxWidth: 220,
     fontSize: 132,
     minFontSize: 80,
-    fontFamily: BLACK_FONT,
+    fontFamily: BLACK_ITALIC_FONT,
     weight: 900,
+    italic: true,
     color: "#E9E4DA",
     align: "center",
     shadow: { color: "rgba(0,0,0,0.75)", blur: 36, offsetX: 0, offsetY: 4 }
@@ -879,8 +929,9 @@ export async function composeVersusThumbnail(
     maxWidth: rightRankMaxW,
     fontSize: 52,
     minFontSize: 20,
-    fontFamily: DEFAULT_FONT,
+    fontFamily: BOLD_ITALIC_FONT,
     weight: 700,
+    italic: true,
     color: "#E9E4DA",
     align: "right",
     shadow: textShadow
@@ -892,14 +943,15 @@ export async function composeVersusThumbnail(
     maxWidth: 540,
     fontSize: 72,
     minFontSize: 26,
-    fontFamily: DEFAULT_FONT,
+    fontFamily: BOLD_ITALIC_FONT,
     weight: 700,
+    italic: true,
     color: "#E9E4DA",
     align: "right",
     shadow: textShadow
   });
 
-  // 7. Beatmap artist / title / [version] block (Figma 1865:6341)
+  // 7. Beatmap artist / title / [version] block (Figma 1865:6341) — Metropolis RegularItalic
   const bm = versusContext.left.context.beatmap;
   const mapFade = { startX: 0.5, endX: 1, canvasWidth: width };
   const mapShadow = { color: "rgba(0,0,0,0.85)", blur: 32, offsetX: 0, offsetY: 2 };
@@ -910,8 +962,9 @@ export async function composeVersusThumbnail(
     maxWidth: 1160,
     fontSize: 60,
     minFontSize: 30,
-    fontFamily: REGULAR_FONT,
+    fontFamily: REGULAR_ITALIC_FONT,
     weight: 400,
+    italic: true,
     color: "#FBFAF9",
     align: "left",
     shadow: mapShadow,
@@ -923,8 +976,9 @@ export async function composeVersusThumbnail(
     maxWidth: 1160,
     fontSize: 60,
     minFontSize: 30,
-    fontFamily: REGULAR_FONT,
+    fontFamily: REGULAR_ITALIC_FONT,
     weight: 400,
+    italic: true,
     color: "#DBD3C2",
     align: "left",
     shadow: mapShadow,
@@ -936,8 +990,9 @@ export async function composeVersusThumbnail(
     maxWidth: 1160,
     fontSize: 60,
     minFontSize: 30,
-    fontFamily: REGULAR_FONT,
+    fontFamily: REGULAR_ITALIC_FONT,
     weight: 400,
+    italic: true,
     color: "#DBD3C2",
     align: "left",
     shadow: mapShadow,

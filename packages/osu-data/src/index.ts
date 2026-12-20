@@ -9,8 +9,8 @@ import {
 } from "@osu-render/contracts";
 
 import {
-  calculateStandardAccuracy,
-  calculateStandardGrade
+  calculateAccuracyForMode,
+  calculateGradeForMode
 } from "./mods-and-grade.js";
 import { parseOsrFile, resolveReplayRuleset } from "./osr-parser.js";
 import {
@@ -236,18 +236,22 @@ export async function buildRenderContextWithMeta(
     );
   }
 
-  const accuracy = calculateStandardAccuracy({
-    n300: replay.n300,
-    n100: replay.n100,
-    n50: replay.n50,
-    nMiss: replay.nMiss
-  });
-
-  const grade = calculateStandardGrade({
+  const accuracy = calculateAccuracyForMode(replay.gameMode, {
     n300: replay.n300,
     n100: replay.n100,
     n50: replay.n50,
     nMiss: replay.nMiss,
+    nGeki: replay.nGeki,
+    nKatu: replay.nKatu
+  });
+
+  const grade = calculateGradeForMode(replay.gameMode, {
+    n300: replay.n300,
+    n100: replay.n100,
+    n50: replay.n50,
+    nMiss: replay.nMiss,
+    nGeki: replay.nGeki,
+    nKatu: replay.nKatu,
     mods: replay.mods
   });
 
@@ -260,6 +264,7 @@ export async function buildRenderContextWithMeta(
   const [player, apiScorePp] = await Promise.all([
     resolvePlayerProfile(profileKey, {
       ...apiOptions,
+      gameMode: replay.gameMode,
       fallback: options.playerFallback ?? {}
     }),
     resolveOfficialScorePp(replay.onlineScoreId, apiOptions)
@@ -296,6 +301,7 @@ export async function buildRenderContextWithMeta(
       nMiss: replay.nMiss,
       grade,
       totalScore: replay.totalScore,
+      gameMode: replay.gameMode,
       ppEngine,
       ruleset: resolvedRuleset.ruleset,
       ppRulesetMode,

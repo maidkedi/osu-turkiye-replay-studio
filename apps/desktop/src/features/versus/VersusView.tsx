@@ -31,6 +31,13 @@ import { DropZoneCard } from "../dashboard/DropZoneCard";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
 import { countOverrideLeaves } from "../danser/danser-helpers";
 import {
+  CursorSizeControl,
+  DEFAULT_CURSOR_SCALE,
+  applyCursorScale,
+  formatGameModeBadge,
+  readCursorScale
+} from "../danser/CursorSizeControl";
+import {
   AUDIO_MODE_OPTIONS,
   BACKGROUND_PRESET_OPTIONS,
   PLAYSTYLE_OPTIONS,
@@ -103,6 +110,9 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [danserModalOpen, setDanserModalOpen] = useState(false);
   const [danserOverrides, setDanserOverrides] = useState<Record<string, unknown>>({});
+  const [cursorSync, setCursorSync] = useState(true);
+  const [leftCursorScale, setLeftCursorScale] = useState(DEFAULT_CURSOR_SCALE);
+  const [rightCursorScale, setRightCursorScale] = useState(DEFAULT_CURSOR_SCALE);
 
   const leftReqIdRef = useRef<string | null>(null);
   const rightReqIdRef = useRef<string | null>(null);
@@ -128,7 +138,11 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
     void window.osuStudio.settings
       .get()
       .then((s) => {
-        setDanserOverrides(s.danserProfiles?.versus ?? {});
+        const vs = s.danserProfiles?.versus ?? {};
+        setDanserOverrides(vs);
+        const sc = readCursorScale(vs);
+        setLeftCursorScale(sc);
+        setRightCursorScale(sc);
       })
       .catch(() => {});
   }, []);
@@ -352,6 +366,12 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
         resolution,
         ppRulesetMode: "auto",
         danserOverrides,
+        leftDanserOverrides: cursorSync
+          ? undefined
+          : applyCursorScale({}, leftCursorScale),
+        rightDanserOverrides: cursorSync
+          ? undefined
+          : applyCursorScale({}, rightCursorScale),
         contextOverride: versusContext
       });
       setStatusMessage("1v1 render kuyruğa eklendi.");
@@ -364,12 +384,15 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
   }, [
     audioMode,
     backgroundPreset,
+    cursorSync,
     customBgPath,
     danserOverrides,
     left,
+    leftCursorScale,
     onNavigateToQueue,
     resolution,
     right,
+    rightCursorScale,
     statsSource,
     versusContext
   ]);
@@ -586,9 +609,14 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
         <div className="flex items-center gap-3">
           <h1 className="text-[15px] font-semibold text-[#E9E4DA]">1v1 karşılaştırma</h1>
           {(left.context || right.context) && (
-            <span className="hidden font-mono text-[11px] tabular-nums text-[#A6A199] sm:inline">
-              {beatmapStats.starRating.toFixed(2)}★ · BPM {beatmapStats.bpm} · CS {beatmapStats.cs}
-            </span>
+            <div className="hidden items-center gap-2 font-mono text-[11px] tabular-nums text-[#A6A199] sm:flex">
+              <span className="rounded border border-[rgba(233,228,218,0.12)] bg-[#1B1F23] px-1.5 py-0.5 text-[10px] font-medium text-[#E9E4DA]">
+                {formatGameModeBadge(left.context?.score.gameMode ?? right.context?.score.gameMode).label}
+              </span>
+              <span>
+                {beatmapStats.starRating.toFixed(2)}★ · BPM {beatmapStats.bpm} · CS {beatmapStats.cs}
+              </span>
+            </div>
           )}
         </div>
 
@@ -751,6 +779,76 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
                 </select>
               </label>
             </div>
+
+            {(() => {
+              const modeBadge = formatGameModeBadge(
+                left.context?.score.gameMode ?? right.context?.score.gameMode
+              );
+              const persistShared = (nextScale: number) => {
+                const updated = applyCursorScale(danserOverrides, nextScale);
+                setDanserOverrides(updated);
+                setLeftCursorScale(nextScale);
+                setRightCursorScale(nextScale);
+                void window.osuStudio.settings.get().then((s) =>
+                  window.osuStudio.settings.save({
+                    ...s,
+                    danserProfiles: {
+                      solo: s.danserProfiles?.solo ?? {},
+                      versus: updated
+                    }
+                  })
+                ).catch(() => {});
+              };
+              return (
+                <div className="space-y-2.5 border-t border-[rgba(233,228,218,0.08)] pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-[#E9E4DA]">
+                      İmleç boyutu (1v1 Danser)
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!modeBadge.isStandard}
+                      onClick={() => setCursorSync((v) => !v)}
+                      className={`rounded border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                        cursorSync
+                          ? "border-[#E9E4DA]/30 bg-[#E9E4DA] text-[#141619]"
+                          : "border-[rgba(233,228,218,0.12)] bg-[#1B1F23] text-[#A6A199] hover:text-[#E9E4DA]"
+                      } disabled:opacity-40`}
+                    >
+                      {cursorSync ? "Eşitle: Açık" : "P1 / P2 Ayrı"}
+                    </button>
+                  </div>
+
+                  {cursorSync ? (
+                    <CursorSizeControl
+                      label="P1 & P2 imleç boyutu"
+                      compact
+                      value={readCursorScale(danserOverrides)}
+                      disabled={!modeBadge.isStandard}
+                      disabledReason={`${modeBadge.label} modunda otomatik ${modeBadge.engine} kullanılır.`}
+                      onChange={persistShared}
+                    />
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <CursorSizeControl
+                        label="Sol (P1) imleç"
+                        compact
+                        value={leftCursorScale}
+                        disabled={!modeBadge.isStandard}
+                        onChange={setLeftCursorScale}
+                      />
+                      <CursorSizeControl
+                        label="Sağ (P2) imleç"
+                        compact
+                        value={rightCursorScale}
+                        disabled={!modeBadge.isStandard}
+                        onChange={setRightCursorScale}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </section>
 
           {statusMessage && (

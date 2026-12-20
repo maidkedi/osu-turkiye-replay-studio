@@ -35,6 +35,9 @@ export interface AppRoots {
   outputRoot: string;
   binRoot: string;
   danserRuntimeDir: string;
+  pyRuntimeDir: string;
+  pythonBinPath: string;
+  pyRenderersDir: string;
   configRoot: string;
   wasmPath: string;
   settingsPath: string;
@@ -186,6 +189,12 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
     const binRoot = path.join(runtimeRoot, "bin");
     const danserRuntimeDir =
       platform === "linux" ? path.join(workspaceRoot, "danser-runtime") : path.join(binRoot, "danser");
+    const pyRuntimeDir = path.join(binRoot, "py-runtime");
+    const pythonBinPath =
+      platform === "win32"
+        ? path.join(pyRuntimeDir, "python.exe")
+        : path.join(pyRuntimeDir, "bin", "python3");
+    const pyRenderersDir = path.join(binRoot, "py-renderers");
     const desktopRoot = options.appPath ?? path.join(resourcesPath, "app.asar");
     const wasmPath = path.join(runtimeRoot, "rosu-pp-202607", "rosu_pp_202607.wasm");
 
@@ -202,6 +211,9 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
       outputRoot: path.join(workspaceRoot, "output"),
       binRoot,
       danserRuntimeDir,
+      pyRuntimeDir,
+      pythonBinPath,
+      pyRenderersDir,
       configRoot: path.join(runtimeRoot, "config"),
       wasmPath,
       settingsPath: path.join(workspaceRoot, "app-settings.json"),
@@ -214,6 +226,12 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
   const assetsRoot = path.join(projectRoot, "assets");
   const workspaceRoot = path.join(projectRoot, "workspace");
   const binRoot = path.join(projectRoot, "bin");
+  const pyRuntimeDir = path.join(binRoot, "py-runtime");
+  const pythonBinPath =
+    platform === "win32"
+      ? path.join(pyRuntimeDir, "python.exe")
+      : path.join(pyRuntimeDir, "bin", "python3");
+  const pyRenderersDir = path.join(binRoot, "py-renderers");
   const wasmPath = path.join(
     projectRoot,
     "packages",
@@ -236,6 +254,9 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
     outputRoot: path.join(workspaceRoot, "output"),
     binRoot,
     danserRuntimeDir: path.join(binRoot, "danser"),
+    pyRuntimeDir,
+    pythonBinPath,
+    pyRenderersDir,
     configRoot: path.join(projectRoot, "config"),
     wasmPath,
     settingsPath: path.join(workspaceRoot, "app-settings.json"),
@@ -336,6 +357,12 @@ export async function buildLiveBootstrapStatus(roots: AppRoots): Promise<Bootstr
   const ffmpegOk = await fileExists(settings.ffmpegBinPath);
   const ffprobeOk = await fileExists(settings.ffprobeBinPath);
   const renderConfigOk = await fileExists(settings.renderConfigPath);
+  const effectivePyBin = settings.pythonBinPath ?? roots.pythonBinPath;
+  const effectivePyRenderers = settings.pyRenderersDir ?? roots.pyRenderersDir;
+  const pyBinOk = await fileExists(effectivePyBin);
+  const taikoReady = pyBinOk && existsSync(path.join(effectivePyRenderers, "osu-taiko-renderer", "osu_taiko_renderer"));
+  const catchReady = pyBinOk && existsSync(path.join(effectivePyRenderers, "osu-catch-renderer", "osu_catch_renderer"));
+  const maniaReady = pyBinOk && existsSync(path.join(effectivePyRenderers, "osu-mania-renderer", "osu_mania_renderer_v2"));
 
   const countFiles = async (dir: string): Promise<number> => {
     try {
@@ -399,6 +426,13 @@ export async function buildLiveBootstrapStatus(roots: AppRoots): Promise<Bootstr
       modCount,
       gradeCount,
       flagCount
+    },
+    pyRenderers: {
+      installed: pyBinOk && taikoReady && catchReady && maniaReady,
+      pythonPath: effectivePyBin,
+      taikoReady,
+      catchReady,
+      maniaReady
     }
   });
 
@@ -528,6 +562,8 @@ export function buildDefaultSettings(
     ffmpegBinPath: path.join(roots.binRoot, "ffmpeg", isWin ? "ffmpeg.exe" : "ffmpeg"),
     ffprobeBinPath: path.join(roots.binRoot, "ffmpeg", isWin ? "ffprobe.exe" : "ffprobe"),
     renderConfigPath: path.join(roots.configRoot, "Render.json"),
+    pythonBinPath: roots.pythonBinPath,
+    pyRenderersDir: roots.pyRenderersDir,
     cacheDir: roots.cacheRoot,
     outputDir: roots.outputRoot,
     beatmapMirrors: [...DEFAULT_BEATMAP_MIRRORS],
@@ -620,7 +656,11 @@ export async function loadSettings(
             : defaults.danserBinPath,
         ffmpegBinPath: existsSync(next.ffmpegBinPath) ? next.ffmpegBinPath : defaults.ffmpegBinPath,
         ffprobeBinPath: existsSync(next.ffprobeBinPath) ? next.ffprobeBinPath : defaults.ffprobeBinPath,
-        renderConfigPath: existsSync(next.renderConfigPath) ? next.renderConfigPath : defaults.renderConfigPath
+        renderConfigPath: existsSync(next.renderConfigPath) ? next.renderConfigPath : defaults.renderConfigPath,
+        pythonBinPath:
+          next.pythonBinPath && existsSync(next.pythonBinPath) ? next.pythonBinPath : defaults.pythonBinPath,
+        pyRenderersDir:
+          next.pyRenderersDir && existsSync(next.pyRenderersDir) ? next.pyRenderersDir : defaults.pyRenderersDir
       };
     }
 
