@@ -1,20 +1,51 @@
 import { existsSync } from "node:fs";
-import { mkdir, rm, rmdir, stat, symlink, unlink } from "node:fs/promises";
+import { copyFile, link, mkdir, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
 export interface StagedSongsDir {
   songsDir: string;
   staged: boolean;
+  /** Kaç dosya kopyalanmak zorunda kaldı (hard link olmadığında; ör. farklı disk). */
+  copiedFiles?: number;
   cleanup: () => Promise<void>;
 }
 
 /**
- * Isolates a single beatmap folder into a temporary Songs directory using a
- * directory junction (Windows) or symlink (POSIX) so danser-cli only imports
- * that one beatmap instead of scanning thousands of songs on startup.
+ * Bir klasörün dosyalarını hedefe hard link ile bağlar (anında, ek yer kaplamaz); hard link
+ * olmazsa (farklı disk/dosya sistemi) kopyalar. Alt klasörler (ör. storyboard "sb/") korunur.
+ * Kopyalanan dosya sayısını döner.
+ */
+async function linkTreeInto(sourceDir: string, targetDir: string): Promise<number> {
+  await mkdir(targetDir, { recursive: true });
+  let copied = 0;
+  for (const entry of await readdir(sourceDir, { withFileTypes: true })) {
+    const from = path.join(sourceDir, entry.name);
+    const to = path.join(targetDir, entry.name);
+    if (entry.isDirectory()) {
+      copied += await linkTreeInto(from, to);
+    } else if (entry.isFile()) {
+      try {
+        await link(from, to);
+      } catch {
+        await copyFile(from, to);
+        copied += 1;
+      }
+    }
+    // Kısayol/junction gibi diğer girdiler atlanır: harita klasörlerinde bulunmazlar.
+  }
+  return copied;
+}
+
+/**
+ * Tek bir harita klasörünü geçici bir Songs klasörüne koyar; danser-cli binlerce haritayı
+ * taramak yerine sadece bunu içe aktarır.
  *
- * Cleanup ALWAYS unlinks/removes the directory link BEFORE removing the
- * staging root so the user's real beatmap files are never touched.
+ * Neden junction/symlink değil: danser-go (Go'nun klasör gezintisi) dizin kısayollarının
+ * içine girmez; kısayollu klasörde "Found 0 files" der ve harita bulunamaz. Bu yüzden
+ * klasörün kendisi gerçek bir klasör olarak oluşturulur ve dosyalar hard link ile bağlanır.
+ *
+ * Temizlik güvenlidir: hard link'i silmek sadece o ad girdisini siler, asıl dosyanın içeriği
+ * kullanıcının Songs klasöründe olduğu gibi kalır; kopyalar zaten ayrı dosyalardır.
  */
 export async function stageSingleBeatmapSongsDir(
   osuFilePath: string | null | undefined,
@@ -26,6 +57,11 @@ export async function stageSingleBeatmapSongsDir(
   if (!osuFilePath || osuFilePath.trim().length === 0 || !existsSync(osuFilePath)) {
     return { songsDir: fallbackSongsDir, staged: false, cleanup: noopCleanup };
   }
+
+  const stageRoot = path.join(baseTempDir, "_songs_stage");
+  const cleanup = async (): Promise<void> => {
+    await rm(stageRoot, { recursive: true, force: true }).catch(() => {});
+  };
 
   try {
     const info = await stat(osuFilePath);
@@ -39,36 +75,13 @@ export async function stageSingleBeatmapSongsDir(
       return { songsDir: fallbackSongsDir, staged: false, cleanup: noopCleanup };
     }
 
-    const stageRoot = path.join(baseTempDir, "_songs_stage");
-    const linkPath = path.join(stageRoot, folderName);
+    // Önceki yarıda kalmış bir işten kalan klasör varsa temizle.
+    await cleanup();
+    const copiedFiles = await linkTreeInto(mapFolder, path.join(stageRoot, folderName));
 
-    await mkdir(stageRoot, { recursive: true });
-    if (existsSync(linkPath)) {
-      if (process.platform === "win32") {
-        await rmdir(linkPath).catch(() => unlink(linkPath).catch(() => {}));
-      } else {
-        await unlink(linkPath).catch(() => {});
-      }
-    }
-
-    const linkType: "junction" | "dir" = process.platform === "win32" ? "junction" : "dir";
-    await symlink(mapFolder, linkPath, linkType);
-
-    let cleaned = false;
-    const cleanup = async (): Promise<void> => {
-      if (cleaned) return;
-      cleaned = true;
-      // Remove the junction/symlink itself first so target folder contents remain untouched.
-      if (process.platform === "win32") {
-        await rmdir(linkPath).catch(() => unlink(linkPath).catch(() => {}));
-      } else {
-        await unlink(linkPath).catch(() => {});
-      }
-      await rm(stageRoot, { recursive: true, force: true }).catch(() => {});
-    };
-
-    return { songsDir: stageRoot, staged: true, cleanup };
+    return { songsDir: stageRoot, staged: true, copiedFiles, cleanup };
   } catch {
+    await cleanup();
     return { songsDir: fallbackSongsDir, staged: false, cleanup: noopCleanup };
   }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "vitest";
@@ -63,15 +63,27 @@ describe("versus render engine", () => {
       await (await import("node:fs/promises")).mkdir(realMapDir, { recursive: true });
       const osuPath = path.join(realMapDir, "map.osu");
       await writeFile(osuPath, "[General]\nMode: 0\n", "utf8");
+      const sbPath = path.join(realMapDir, "sb", "bg.png");
+      await (await import("node:fs/promises")).mkdir(path.dirname(sbPath), { recursive: true });
+      await writeFile(sbPath, "png", "utf8");
 
       const stageTemp = path.join(tmpDir, "job_tmp");
       const staged = await stageSingleBeatmapSongsDir(osuPath, stageTemp, path.join(tmpDir, "real_songs"));
       assert.equal(staged.staged, true);
-      assert.ok(existsSync(path.join(staged.songsDir, "2549131 End of an Era", "map.osu")));
+      const stagedMapDir = path.join(staged.songsDir, "2549131 End of an Era");
+      assert.ok(existsSync(path.join(stagedMapDir, "map.osu")));
+      assert.ok(existsSync(path.join(stagedMapDir, "sb", "bg.png")));
+      // danser-go dizin kısayollarının (junction/symlink) içine girmez: klasör gerçek olmalı.
+      const { lstat } = await import("node:fs/promises");
+      assert.equal((await lstat(stagedMapDir)).isSymbolicLink(), false);
+      assert.equal((await lstat(stagedMapDir)).isDirectory(), true);
 
       await staged.cleanup();
-      // Original beatmap file MUST remain untouched after staging cleanup.
+      assert.ok(!existsSync(staged.songsDir));
+      // Original beatmap files MUST remain untouched after staging cleanup.
       assert.ok(existsSync(osuPath));
+      assert.equal(await readFile(osuPath, "utf8"), "[General]\nMode: 0\n");
+      assert.ok(existsSync(sbPath));
 
       const patched = await createPatchedDanserConfig({
         jobId: "fast_defaults",
