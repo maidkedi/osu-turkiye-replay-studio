@@ -59,11 +59,11 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Unit tests
-        run: pnpm -r test
-
       - name: Build Linux x64 AppImage & tar.gz
         run: pnpm package:linux
+
+      - name: Unit tests (with bundled Linux ffmpeg & ffprobe)
+        run: pnpm -r test
 
       - name: Verify bundled Linux binaries (ffmpeg, ffprobe, danser-cli + libbass)
         run: |
