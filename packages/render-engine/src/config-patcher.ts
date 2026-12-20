@@ -128,10 +128,16 @@ export async function createPatchedDanserConfig(
   }
   const gameplay = cloned.Gameplay as Record<string, unknown>;
 
-  // Patch General paths
+  // Patch General paths and skip slow Discord RPC / .osz auto-unpack during headless render.
   general.OsuSongsDir = options.osuSongsDir;
   general.OsuSkinsDir = options.osuSkinsDir;
   general.OsuReplaysDir = options.osuReplaysDir;
+  if (!hasOverridePath(options.danserOverrides, ["General", "DiscordPresenceOn"])) {
+    general.DiscordPresenceOn = false;
+  }
+  if (!hasOverridePath(options.danserOverrides, ["General", "UnpackOszFiles"])) {
+    general.UnpackOszFiles = false;
+  }
 
   // Patch skin name if provided
   if (options.skinName) {
@@ -142,17 +148,23 @@ export async function createPatchedDanserConfig(
   recording.OutputDir = options.tempOutputDir;
   recording.Encoder = encoder;
 
-  // Patch encoder-specific quality settings
+  // Patch encoder-specific quality settings (use fast intermediate presets unless user overrode Preset)
   if (encoder === "h264_nvenc") {
     const existing = typeof recording.h264_nvenc === "object" && recording.h264_nvenc !== null
       ? recording.h264_nvenc as Record<string, unknown>
       : {};
-    recording.h264_nvenc = { ...existing, CQ: options.intermediateCq ?? 15 };
+    const preset = hasOverridePath(options.danserOverrides, ["Recording", "h264_nvenc", "Preset"])
+      ? existing.Preset
+      : "p4";
+    recording.h264_nvenc = { ...existing, CQ: options.intermediateCq ?? 15, Preset: preset };
   } else {
     const existing = typeof recording.libx264 === "object" && recording.libx264 !== null
       ? recording.libx264 as Record<string, unknown>
       : {};
-    recording.libx264 = { ...existing, CRF: options.intermediateCq ?? 14 };
+    const preset = hasOverridePath(options.danserOverrides, ["Recording", "libx264", "Preset"])
+      ? existing.Preset
+      : "veryfast";
+    recording.libx264 = { ...existing, CRF: options.intermediateCq ?? 14, Preset: preset };
   }
 
   // Patch resolution override if provided

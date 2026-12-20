@@ -296,6 +296,9 @@ async function buildOverlayForeground(rawSvg: string): Promise<void> {
   <g id="customLogoCard">
     <path d="${dLogoCard}" transform="translate(0, 3)" fill="#000000" fill-opacity="0.32" fill-rule="evenodd"/>
     <path d="${dLogoCard}" fill="#23292e" fill-rule="evenodd"/>
+  </g>
+  <g id="customBeatmapBezel">
+    <path d="${dBeatmapCard}" fill="none" stroke="url(#beatmapCardBevel)" stroke-width="3.4" stroke-linejoin="round"/>
   </g>`;
 
   // Insert video frame rims & dark logo card right after the opening <svg ...> tag (before all layers)
@@ -314,7 +317,8 @@ async function buildOverlayForeground(rawSvg: string): Promise<void> {
   const basePngPath = path.join(TMP_DIR, "overlay_base.png");
   renderSvgToPng(fgSvg, basePngPath, OUT_W, OUT_H);
 
-  // Render avatar/flag/beatmap outer bezels separately so they sit cleanly on top of trimmed edges.
+  // Render avatar/flag outer bezels separately so they sit cleanly on top of trimmed edges.
+  // Keep beatmap card bezel in bezelUnderlay so title/star/BPM/HP/OD/AR/CS pills sit on top of it.
   const bezelsSvg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${OUT_W}" height="${OUT_H}" viewBox="0 0 ${SVG_WIDTH} ${SVG_HEIGHT}">
   <defs>
@@ -328,18 +332,12 @@ async function buildOverlayForeground(rawSvg: string): Promise<void> {
       <stop offset="45%" stop-color="#3c444d"/>
       <stop offset="100%" stop-color="#1d2227"/>
     </linearGradient>
-    <linearGradient id="beatmapCardBevel" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#e9e4da"/>
-      <stop offset="50%" stop-color="#e9e4da"/>
-      <stop offset="100%" stop-color="#e41b42"/>
-    </linearGradient>
   </defs>
   <g id="customCutoutBezels">
     <path d="${dLeftAvatar}" fill="none" stroke="url(#avatarLeftBevel)" stroke-width="4.0" stroke-linejoin="round"/>
     <path d="${dRightAvatar}" fill="none" stroke="url(#avatarRightBevel)" stroke-width="4.0" stroke-linejoin="round"/>
     <path d="${dLeftFlag}" fill="none" stroke="#e41b42" stroke-width="2.4" stroke-linejoin="round"/>
     <path d="${dRightFlag}" fill="none" stroke="#23292e" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="${dBeatmapCard}" fill="none" stroke="url(#beatmapCardBevel)" stroke-width="3.4" stroke-linejoin="round"/>
   </g>
 </svg>`;
   const bezelsPngPath = path.join(TMP_DIR, "overlay_bezels.png");

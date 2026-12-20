@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { chmod, copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -57,50 +57,100 @@ export function findProjectRoot(startDir = __dirname): string {
   return path.resolve(__dirname, "..", "..", "..");
 }
 
-function resolveDefaultOsuDirs(
+export const DEFAULT_BEATMAP_MIRRORS = [
+  "https://osu.direct/api/d",
+  "https://beatconnect.io/b",
+  "https://catboy.best/d",
+  "https://api.nerinyan.moe/d"
+];
+
+export function readBeatmapDirectoryFromOsuCfg(osuRoot: string): string | null {
+  try {
+    const entries = readdirSync(osuRoot, { withFileTypes: true });
+    const username = os.userInfo().username.toLowerCase();
+    const cfgFiles = entries
+      .filter((e) => e.isFile() && /^osu!\..+\.cfg$/i.test(e.name))
+      .map((e) => e.name)
+      .sort((a, b) => {
+        const aMatch = a.toLowerCase() === `osu!.${username}.cfg` ? 0 : 1;
+        const bMatch = b.toLowerCase() === `osu!.${username}.cfg` ? 0 : 1;
+        return aMatch - bMatch || a.localeCompare(b);
+      });
+
+    for (const fileName of cfgFiles) {
+      const text = readFileSync(path.join(osuRoot, fileName), "utf8");
+      const match = text.match(/^\s*BeatmapDirectory\s*=\s*(.+?)\s*$/im);
+      if (!match || !match[1]) continue;
+      const rawDir = match[1].trim();
+      if (!rawDir) continue;
+      const resolved = path.isAbsolute(rawDir) ? rawDir : path.resolve(osuRoot, rawDir);
+      if (existsSync(resolved)) {
+        return resolved;
+      }
+    }
+  } catch {
+    // Ignore unreadable osu! directory or cfg files.
+  }
+  return null;
+}
+
+export function resolveDefaultOsuDirs(
   workspaceRoot: string,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = process.platform,
+  extraCandidates?: readonly string[]
 ): {
   source: "local_install" | "workspace_fallback";
   songsDir: string;
   skinsDir: string;
   replaysDir: string;
 } {
-  if (platform === "win32" && process.env.LOCALAPPDATA) {
-    const localOsu = path.join(process.env.LOCALAPPDATA, "osu!");
-    const songs = path.join(localOsu, "Songs");
-    const skins = path.join(localOsu, "Skins");
-    const replays = path.join(localOsu, "Replays");
-    if (existsSync(songs)) {
-      return {
-        source: "local_install",
-        songsDir: songs,
-        skinsDir: existsSync(skins) ? skins : path.join(workspaceRoot, "osu", "Skins"),
-        replaysDir: existsSync(replays) ? replays : path.join(workspaceRoot, "osu", "Replays")
-      };
+  const candidates: string[] = [];
+  if (extraCandidates && extraCandidates.length > 0) {
+    candidates.push(...extraCandidates);
+  } else if (platform === "win32") {
+    if (process.env.LOCALAPPDATA) {
+      candidates.push(path.join(process.env.LOCALAPPDATA, "osu!"));
     }
-  }
-  if (platform === "linux") {
     const home = os.homedir();
-    const candidates = [
+    candidates.push(
+      path.join(home, "AppData", "Local", "osu!"),
+      "C:\\osu!",
+      "D:\\osu!",
+      "E:\\osu!",
+      "C:\\Games\\osu!",
+      "D:\\Games\\osu!",
+      path.join(home, "osu!")
+    );
+  } else if (platform === "linux") {
+    const home = os.homedir();
+    candidates.push(
       path.join(home, ".local", "share", "osu-wine", "osu!"),
       path.join(home, "Games", "osu", "drive_c", "osu!"),
       path.join(home, ".wine", "drive_c", "osu!")
-    ];
-    for (const localOsu of candidates) {
-      const songs = path.join(localOsu, "Songs");
-      if (existsSync(songs)) {
-        const skins = path.join(localOsu, "Skins");
-        const replays = path.join(localOsu, "Replays");
-        return {
-          source: "local_install",
-          songsDir: songs,
-          skinsDir: existsSync(skins) ? skins : path.join(workspaceRoot, "osu", "Skins"),
-          replaysDir: existsSync(replays) ? replays : path.join(workspaceRoot, "osu", "Replays")
-        };
-      }
-    }
+    );
   }
+
+  const seen = new Set<string>();
+  for (const localOsu of candidates) {
+    const normalized = localOsu.toLowerCase();
+    if (seen.has(normalized) || !existsSync(localOsu)) continue;
+    seen.add(normalized);
+
+    const cfgSongs = readBeatmapDirectoryFromOsuCfg(localOsu);
+    const defaultSongs = path.join(localOsu, "Songs");
+    const songs = cfgSongs ?? (existsSync(defaultSongs) ? defaultSongs : null);
+    if (!songs) continue;
+
+    const skins = path.join(localOsu, "Skins");
+    const replays = path.join(localOsu, "Replays");
+    return {
+      source: "local_install",
+      songsDir: songs,
+      skinsDir: existsSync(skins) ? skins : path.join(workspaceRoot, "osu", "Skins"),
+      replaysDir: existsSync(replays) ? replays : path.join(workspaceRoot, "osu", "Replays")
+    };
+  }
+
   return {
     source: "workspace_fallback",
     songsDir: path.join(workspaceRoot, "osu", "Songs"),
@@ -480,35 +530,105 @@ export function buildDefaultSettings(
     renderConfigPath: path.join(roots.configRoot, "Render.json"),
     cacheDir: roots.cacheRoot,
     outputDir: roots.outputRoot,
-    beatmapMirrors: ["https://catboy.best/d", "https://api.nerinyan.moe/d"],
+    beatmapMirrors: [...DEFAULT_BEATMAP_MIRRORS],
     preferredEncoder: isWin ? "h264_nvenc" : "libx264",
     osuApi: { clientId: null, clientSecret: null }
   });
 }
 
-export async function loadSettings(roots: AppRoots): Promise<AppSettings> {
+function isDirEmpty(dirPath: string): boolean {
+  try {
+    return readdirSync(dirPath).length === 0;
+  } catch {
+    return true;
+  }
+}
+
+export async function loadSettings(
+  roots: AppRoots,
+  options?: { extraOsuCandidates?: readonly string[] }
+): Promise<AppSettings> {
   try {
     const raw = await readFile(roots.settingsPath, "utf8");
     const parsed = AppSettingsSchema.parse(JSON.parse(raw));
+    let dirty = false;
+    let next: AppSettings = parsed;
+
+    // Auto-upgrade legacy empty workspace fallback osu! paths when a real osu! install exists.
+    const fallbackSongs = path.join(roots.workspaceRoot, "osu", "Songs");
+    const fallbackSkins = path.join(roots.workspaceRoot, "osu", "Skins");
+    const fallbackReplays = path.join(roots.workspaceRoot, "osu", "Replays");
+    const songsIsFallbackOrMissing =
+      !existsSync(next.osuSongsDir) ||
+      (path.resolve(next.osuSongsDir).toLowerCase() === path.resolve(fallbackSongs).toLowerCase() &&
+        isDirEmpty(next.osuSongsDir));
+
+    if (songsIsFallbackOrMissing) {
+      const detected = resolveDefaultOsuDirs(
+        roots.workspaceRoot,
+        process.platform,
+        options?.extraOsuCandidates
+      );
+      if (detected.source === "local_install") {
+        next = {
+          ...next,
+          osuSongsDir: detected.songsDir,
+          osuSkinsDir:
+            !existsSync(next.osuSkinsDir) ||
+            path.resolve(next.osuSkinsDir).toLowerCase() === path.resolve(fallbackSkins).toLowerCase()
+              ? detected.skinsDir
+              : next.osuSkinsDir,
+          osuReplaysDir:
+            !existsSync(next.osuReplaysDir) ||
+            path.resolve(next.osuReplaysDir).toLowerCase() === path.resolve(fallbackReplays).toLowerCase()
+              ? detected.replaysDir
+              : next.osuReplaysDir
+        };
+        dirty = true;
+      }
+    }
+
+    // Auto-upgrade legacy mirror lists lacking osu.direct / beatconnect.io.
+    const legacySet = new Set(["https://catboy.best/d", "https://api.nerinyan.moe/d"]);
+    const onlyLegacyMirrors =
+      next.beatmapMirrors.length > 0 &&
+      next.beatmapMirrors.every((m) => legacySet.has(m.replace(/\/+$/, "").toLowerCase()));
+    if (onlyLegacyMirrors) {
+      const missingModern = DEFAULT_BEATMAP_MIRRORS.slice(0, 2).filter(
+        (m) => !next.beatmapMirrors.some((cur) => cur.replace(/\/+$/, "").toLowerCase() === m)
+      );
+      if (missingModern.length > 0) {
+        next = {
+          ...next,
+          beatmapMirrors: [...missingModern, ...next.beatmapMirrors]
+        };
+        dirty = true;
+      }
+    }
+
     if (roots.isPackaged) {
       const defaults = buildDefaultSettings(roots);
       const isReadOnlyLinuxDanser =
         process.platform === "linux" &&
-        (parsed.danserBinPath.startsWith("/tmp/.mount_") ||
-          isPathInside(parsed.danserBinPath, path.join(roots.binRoot, "danser")));
-      const patched: AppSettings = {
-        ...parsed,
+        (next.danserBinPath.startsWith("/tmp/.mount_") ||
+          isPathInside(next.danserBinPath, path.join(roots.binRoot, "danser")));
+      next = {
+        ...next,
         danserBinPath:
-          !isReadOnlyLinuxDanser && existsSync(parsed.danserBinPath)
-            ? parsed.danserBinPath
+          !isReadOnlyLinuxDanser && existsSync(next.danserBinPath)
+            ? next.danserBinPath
             : defaults.danserBinPath,
-        ffmpegBinPath: existsSync(parsed.ffmpegBinPath) ? parsed.ffmpegBinPath : defaults.ffmpegBinPath,
-        ffprobeBinPath: existsSync(parsed.ffprobeBinPath) ? parsed.ffprobeBinPath : defaults.ffprobeBinPath,
-        renderConfigPath: existsSync(parsed.renderConfigPath) ? parsed.renderConfigPath : defaults.renderConfigPath
+        ffmpegBinPath: existsSync(next.ffmpegBinPath) ? next.ffmpegBinPath : defaults.ffmpegBinPath,
+        ffprobeBinPath: existsSync(next.ffprobeBinPath) ? next.ffprobeBinPath : defaults.ffprobeBinPath,
+        renderConfigPath: existsSync(next.renderConfigPath) ? next.renderConfigPath : defaults.renderConfigPath
       };
-      return patched;
     }
-    return parsed;
+
+    if (dirty) {
+      await mkdir(path.dirname(roots.settingsPath), { recursive: true });
+      await writeFile(roots.settingsPath, JSON.stringify(next, null, 2), "utf8").catch(() => {});
+    }
+    return next;
   } catch {
     const defaults = buildDefaultSettings(roots);
     await mkdir(path.dirname(roots.settingsPath), { recursive: true });

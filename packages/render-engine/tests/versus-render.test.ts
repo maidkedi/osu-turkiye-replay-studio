@@ -12,7 +12,8 @@ import {
   buildFfmpegVersusArgs,
   createPatchedDanserConfig,
   executeVersusRenderJob,
-  probeVideoInfo
+  probeVideoInfo,
+  stageSingleBeatmapSongsDir
 } from "../src/index.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -51,6 +52,49 @@ describe("versus render engine", () => {
     assert.ok(fc.includes("amix=inputs=2"));
     assert.ok(fc.includes("pan=stereo"));
     assert.ok(fc.includes("eof_action=repeat"));
+    assert.ok(fc.includes("repeatlast=1"));
+    assert.ok(!stereoArgs.includes("-loop"));
+  });
+
+  it("stages single beatmap safely and applies fast danser patch defaults", async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "osu-stage-fast-"));
+    try {
+      const realMapDir = path.join(tmpDir, "real_songs", "2549131 End of an Era");
+      await (await import("node:fs/promises")).mkdir(realMapDir, { recursive: true });
+      const osuPath = path.join(realMapDir, "map.osu");
+      await writeFile(osuPath, "[General]\nMode: 0\n", "utf8");
+
+      const stageTemp = path.join(tmpDir, "job_tmp");
+      const staged = await stageSingleBeatmapSongsDir(osuPath, stageTemp, path.join(tmpDir, "real_songs"));
+      assert.equal(staged.staged, true);
+      assert.ok(existsSync(path.join(staged.songsDir, "2549131 End of an Era", "map.osu")));
+
+      await staged.cleanup();
+      // Original beatmap file MUST remain untouched after staging cleanup.
+      assert.ok(existsSync(osuPath));
+
+      const patched = await createPatchedDanserConfig({
+        jobId: "fast_defaults",
+        baseRenderConfigPath: RENDER_CONFIG,
+        danserDir: tmpDir,
+        osuSongsDir: tmpDir,
+        osuSkinsDir: tmpDir,
+        osuReplaysDir: tmpDir,
+        tempOutputDir: tmpDir,
+        platformProfile: "windows_nvenc"
+      });
+      try {
+        const gen = patched.rawConfig.General as Record<string, unknown>;
+        const rec = patched.rawConfig.Recording as Record<string, Record<string, unknown>>;
+        assert.equal(gen.DiscordPresenceOn, false);
+        assert.equal(gen.UnpackOszFiles, false);
+        assert.equal(rec.h264_nvenc?.Preset, "p4");
+      } finally {
+        await patched.cleanup();
+      }
+    } finally {
+      await rm(tmpDir, { recursive: true, force: true });
+    }
   });
 
   it("repositions right-side Danser HUD elements (PPCounter, HitCounter, StrainGraph) for 4:3 unless overridden", async () => {

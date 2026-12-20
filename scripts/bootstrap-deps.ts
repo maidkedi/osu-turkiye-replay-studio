@@ -547,18 +547,42 @@ async function discoverOsuDirs(
 
   if (localAppData) {
     const candidateBase = path.join(localAppData, "osu!");
-    const candSongs = path.join(candidateBase, "Songs");
+    let detectedSongs: string | null = null;
+    try {
+      const entries = await readdir(candidateBase);
+      const cfg = entries.find((e) => /^osu!\..+\.cfg$/i.test(e));
+      if (cfg) {
+        const text = await readFile(path.join(candidateBase, cfg), "utf8");
+        const m = text.match(/^\s*BeatmapDirectory\s*=\s*(.+?)\s*$/im);
+        if (m?.[1]) {
+          const resolved = path.isAbsolute(m[1].trim())
+            ? m[1].trim()
+            : path.resolve(candidateBase, m[1].trim());
+          if (await stat(resolved).then((s) => s.isDirectory()).catch(() => false)) {
+            detectedSongs = resolved;
+          }
+        }
+      }
+    } catch {
+      // ignore cfg read error
+    }
+    const candSongs = detectedSongs ?? path.join(candidateBase, "Songs");
     const candSkins = path.join(candidateBase, "Skins");
     const candReplays = path.join(candidateBase, "Replays");
-    if (
-      (await fileExists(candSongs)) &&
-      (await fileExists(candSkins)) &&
-      (await fileExists(candReplays))
-    ) {
+    const hasSongs = await stat(candSongs).then((s) => s.isDirectory()).catch(() => false);
+    if (hasSongs) {
       source = "local_install";
       songsDir = candSongs;
-      skinsDir = candSkins;
-      replaysDir = candReplays;
+      if (await stat(candSkins).then((s) => s.isDirectory()).catch(() => false)) {
+        skinsDir = candSkins;
+      } else {
+        await mkdir(skinsDir, { recursive: true });
+      }
+      if (await stat(candReplays).then((s) => s.isDirectory()).catch(() => false)) {
+        replaysDir = candReplays;
+      } else {
+        await mkdir(replaysDir, { recursive: true });
+      }
     }
   }
 
@@ -602,7 +626,12 @@ async function discoverOsuDirs(
     renderConfigPath,
     cacheDir,
     outputDir,
-    beatmapMirrors: ["https://catboy.best/d", "https://api.nerinyan.moe/d"],
+    beatmapMirrors: [
+      "https://osu.direct/api/d",
+      "https://beatconnect.io/b",
+      "https://catboy.best/d",
+      "https://api.nerinyan.moe/d"
+    ],
     preferredEncoder: process.platform === "win32" ? "h264_nvenc" : "libx264",
     osuApi: existingApi
   });

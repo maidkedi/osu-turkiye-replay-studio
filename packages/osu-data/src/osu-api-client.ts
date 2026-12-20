@@ -376,3 +376,48 @@ export async function resolveOfficialScorePp(
     return null;
   }
 }
+
+/**
+ * Best-effort lookup of beatmapset_id from osu! API v2 by beatmap MD5 checksum.
+ * Never throws; returns null when unauthenticated, offline, or not found.
+ */
+export async function lookupBeatmapSetIdByMd5(
+  md5: string,
+  options: OsuApiOptions
+): Promise<number | null> {
+  const normalized = md5.trim().toLowerCase();
+  if (normalized.length === 0) return null;
+
+  const token = await getOsuClientCredentialsToken(options);
+  if (!token) return null;
+
+  const fetchFn = resolveFetch(options);
+  if (!fetchFn) return null;
+
+  if (options.signal?.aborted) return null;
+
+  try {
+    const response = await fetchFn(
+      `https://osu.ppy.sh/api/v2/beatmaps/lookup?checksum=${encodeURIComponent(normalized)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json"
+        },
+        signal: createApiSignal(options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS, options.signal)
+      }
+    );
+    if (!response.ok) return null;
+
+    const payload = (await response.json()) as unknown;
+    if (payload === null || typeof payload !== "object") return null;
+    const setId = (payload as Record<string, unknown>).beatmapset_id;
+    if (typeof setId === "number" && Number.isInteger(setId) && setId > 0) {
+      return setId;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

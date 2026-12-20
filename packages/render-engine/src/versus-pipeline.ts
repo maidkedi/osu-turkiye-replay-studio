@@ -22,6 +22,7 @@ import {
   getVersusVideoSlots
 } from "@osu-render/composer";
 import { resolveSkinSelection } from "./osk-manager.js";
+import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
 import { runDanserPass1 } from "./danser-runner.js";
 import { computeOverlayTiming, probeVideoInfo } from "./timing.js";
@@ -173,6 +174,13 @@ export async function executeVersusRenderJob(
   const tempOutputDir = path.join(req.outputDir, `_tmp_1v1_${safeJobId}`);
   await mkdir(tempOutputDir, { recursive: true });
 
+  // Stage only this beatmap folder so both danser passes skip scanning thousands of maps.
+  const stagedSongs = await stageSingleBeatmapSongsDir(
+    versusContext.left.context.beatmap.osuFilePath ?? versusContext.right.context.beatmap.osuFilePath,
+    tempOutputDir,
+    settings.osuSongsDir
+  );
+
   const slots = getVersusVideoSlots(req.resolution);
   const nvencAvailable =
     settings.preferredEncoder === "h264_nvenc" ||
@@ -183,7 +191,7 @@ export async function executeVersusRenderJob(
       jobId: `${safeJobId}_left`,
       baseRenderConfigPath: settings.renderConfigPath,
       danserDir: path.dirname(settings.danserBinPath),
-      osuSongsDir: settings.osuSongsDir,
+      osuSongsDir: stagedSongs.songsDir,
       osuSkinsDir: settings.osuSkinsDir,
       osuReplaysDir: settings.osuReplaysDir,
       skinName: leftSkin.skinName,
@@ -201,7 +209,7 @@ export async function executeVersusRenderJob(
       jobId: `${safeJobId}_right`,
       baseRenderConfigPath: settings.renderConfigPath,
       danserDir: path.dirname(settings.danserBinPath),
-      osuSongsDir: settings.osuSongsDir,
+      osuSongsDir: stagedSongs.songsDir,
       osuSkinsDir: settings.osuSkinsDir,
       osuReplaysDir: settings.osuReplaysDir,
       skinName: rightSkin.skinName,
@@ -229,9 +237,18 @@ export async function executeVersusRenderJob(
     } else {
       emitStage("danser_pass1", 0, 15, "Sol oyuncu Danser kaydı başlıyor…");
       const leftEmitter = new EventEmitter();
+      let lastLeftLogMs = 0;
       leftEmitter.on("progress", (payload: { percent: number }) => {
         const p = Math.min(100, Math.max(0, payload.percent));
         emitStage("danser_pass1", p * 0.5, 15 + p * 0.25, `Sol oyuncu kayıt: ${p.toFixed(1)}%`);
+      });
+      leftEmitter.on("log", (payload: { line: string }) => {
+        const now = Date.now();
+        if (now - lastLeftLogMs < 1500) return;
+        if (/(?:Database|Importing|Loading|Initializing|Starting encoding|Audio|Skin)/i.test(payload.line)) {
+          lastLeftLogMs = now;
+          emitStage("danser_pass1", 0, 15, `Sol Danser: ${payload.line.trim().slice(0, 110)}`);
+        }
       });
       const leftRes = await runDanserPass1(
         {
@@ -241,6 +258,7 @@ export async function executeVersusRenderJob(
           settingsName: leftPatched.settingsName,
           outBaseName: `${slug}_left_raw`,
           tempOutputDir,
+          nodbcheck: true,
           signal: options.signal
         },
         leftEmitter
@@ -255,9 +273,18 @@ export async function executeVersusRenderJob(
     } else {
       emitStage("danser_pass1", 50, 40, "Sağ oyuncu Danser kaydı başlıyor…");
       const rightEmitter = new EventEmitter();
+      let lastRightLogMs = 0;
       rightEmitter.on("progress", (payload: { percent: number }) => {
         const p = Math.min(100, Math.max(0, payload.percent));
         emitStage("danser_pass1", 50 + p * 0.5, 40 + p * 0.25, `Sağ oyuncu kayıt: ${p.toFixed(1)}%`);
+      });
+      rightEmitter.on("log", (payload: { line: string }) => {
+        const now = Date.now();
+        if (now - lastRightLogMs < 1500) return;
+        if (/(?:Database|Importing|Loading|Initializing|Starting encoding|Audio|Skin)/i.test(payload.line)) {
+          lastRightLogMs = now;
+          emitStage("danser_pass1", 50, 40, `Sağ Danser: ${payload.line.trim().slice(0, 110)}`);
+        }
       });
       const rightRes = await runDanserPass1(
         {
@@ -267,6 +294,7 @@ export async function executeVersusRenderJob(
           settingsName: rightPatched.settingsName,
           outBaseName: `${slug}_right_raw`,
           tempOutputDir,
+          nodbcheck: true,
           signal: options.signal
         },
         rightEmitter
@@ -321,6 +349,7 @@ export async function executeVersusRenderJob(
         hasLeftAudio: leftInfo.hasAudio,
         hasRightAudio: rightInfo.hasAudio,
         encoder: leftPatched.encoder,
+        preset: leftPatched.encoder === "h264_nvenc" ? "p5" : "veryfast",
         signal: options.signal
       },
       ffEmitter
@@ -369,8 +398,9 @@ export async function executeVersusRenderJob(
   } finally {
     await Promise.allSettled([
       leftPatched.cleanup(),
-      rightPatched.cleanup(),
-      rm(tempOutputDir, { recursive: true, force: true })
+      rightPatched.cleanup()
     ]);
+    await stagedSongs.cleanup();
+    await rm(tempOutputDir, { recursive: true, force: true }).catch(() => {});
   }
 }
