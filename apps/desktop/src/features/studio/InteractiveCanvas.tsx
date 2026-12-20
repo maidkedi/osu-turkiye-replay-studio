@@ -43,9 +43,9 @@ interface DragState {
 }
 
 const CHECKERBOARD_STYLE: CSSProperties = {
-  backgroundColor: "#141824",
+  backgroundColor: "#141619",
   backgroundImage:
-    "linear-gradient(45deg, #1E2436 25%, transparent 25%), linear-gradient(-45deg, #1E2436 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1E2436 75%), linear-gradient(-45deg, transparent 75%, #1E2436 75%)",
+    "linear-gradient(45deg, #1B1F23 25%, transparent 25%), linear-gradient(-45deg, #1B1F23 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1B1F23 75%), linear-gradient(-45deg, transparent 75%, #1B1F23 75%)",
   backgroundSize: "20px 20px",
   backgroundPosition: "0 0, 0 10px, 10px -10px, -10px 0px"
 };
@@ -64,10 +64,34 @@ export function InteractiveCanvas({
   const [error, setError] = useState<string | null>(null);
   const [showGuides, setShowGuides] = useState(true);
   const [renderTrigger, setRenderTrigger] = useState(0);
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | null>(null);
 
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const requestSeqRef = useRef(0);
   const dragRef = useRef<DragState | null>(null);
+
+  // Clear stale preview when switching templates so aspect ratio never mismatches
+  useEffect(() => {
+    setPreview(null);
+  }, [template.id]);
+
+  // Measure outer viewport box to lock uniform aspect-ratio stage dimensions
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      // Subtract p-6 padding (24px each side = 48px)
+      const width = Math.max(0, rect.width - 48);
+      const height = Math.max(0, rect.height - 48);
+      setViewportSize({ width, height });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Debounced (~200ms) real composer render via IPC
   useEffect(() => {
@@ -167,24 +191,37 @@ export function InteractiveCanvas({
   const isTransparentOverlay = template.purpose === "video_overlay";
   const aspectRatio = `${template.canvas.width} / ${template.canvas.height}`;
 
+  const stageDimensions = useMemo(() => {
+    if (!viewportSize || viewportSize.width <= 0 || viewportSize.height <= 0) {
+      return null;
+    }
+    const maxW = Math.min(Math.max(120, viewportSize.width), 920);
+    const maxH = Math.max(120, viewportSize.height);
+    const scale = Math.min(maxW / template.canvas.width, maxH / template.canvas.height);
+    return {
+      width: Math.max(1, Math.round(template.canvas.width * scale)),
+      height: Math.max(1, Math.round(template.canvas.height * scale))
+    };
+  }, [viewportSize, template.canvas.width, template.canvas.height]);
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#0B0E14]">
+    <div className="flex min-h-0 flex-1 flex-col bg-[#141619]">
       {/* Canvas control bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] bg-[#0F141F] px-3 py-2">
-        <div className="flex items-center gap-3 text-xs text-slate-400">
-          <span className="font-mono text-slate-200 tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(233,228,218,0.08)] bg-[#101215] px-3 py-2">
+        <div className="flex items-center gap-3 text-xs text-[#A6A199]">
+          <span className="font-mono text-[#E9E4DA] tabular-nums">
             {template.canvas.width} × {template.canvas.height}
           </span>
-          <span className="rounded border border-[#1F2937] bg-[#121722] px-1.5 py-0.5 text-[11px] text-slate-300">
+          <span className="rounded border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-1.5 py-0.5 text-[11px] text-[#A6A199]">
             {isTransparentOverlay ? "Şeffaf HUD Overlay" : "Thumbnail"}
           </span>
           {preview && (
-            <span className="text-[11px] text-slate-400 tabular-nums">
+            <span className="text-[11px] text-[#A6A199] tabular-nums">
               Önizleme: {Math.round(preview.renderTimeMs)} ms
             </span>
           )}
           {rendering && (
-            <span className="flex items-center gap-1 text-[11px] text-[#FF66AA]">
+            <span className="flex items-center gap-1 text-[11px] text-[#E41B42]">
               <Loader2 className="h-3 w-3 animate-spin" />
               <span>Render ediliyor</span>
             </span>
@@ -197,8 +234,8 @@ export function InteractiveCanvas({
             onClick={() => setShowGuides((v) => !v)}
             className={`flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-colors ${
               showGuides
-                ? "border-[#FF66AA]/50 bg-[#FF66AA]/15 text-[#FF99C8]"
-                : "border-[#1F2937] bg-[#121722] text-slate-300 hover:border-slate-600"
+                ? "border-[#E41B42]/50 bg-[#E41B42]/15 text-[#E9E4DA]"
+                : "border-[rgba(233,228,218,0.08)] bg-[#1B1F23] text-[#A6A199] hover:border-[rgba(233,228,218,0.22)]"
             }`}
           >
             {showGuides ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -209,7 +246,7 @@ export function InteractiveCanvas({
             type="button"
             onClick={() => setRenderTrigger((n) => n + 1)}
             title="Önizlemeyi Yenile"
-            className="flex items-center gap-1 rounded border border-[#1F2937] bg-[#121722] px-2 py-1 text-xs text-slate-300 hover:border-slate-600 hover:text-white"
+            className="flex items-center gap-1 rounded border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-2 py-1 text-xs text-[#A6A199] hover:border-[rgba(233,228,218,0.22)] hover:text-[#E9E4DA]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>
@@ -218,16 +255,19 @@ export function InteractiveCanvas({
             type="button"
             disabled={exportingPng}
             onClick={onExportPng}
-            className="flex items-center gap-1.5 rounded border border-[#1F2937] bg-[#121722] px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-slate-600 hover:bg-[#192132] disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-2.5 py-1 text-xs font-medium text-[#E9E4DA] hover:border-[rgba(233,228,218,0.22)] hover:bg-[#23292E] disabled:opacity-50"
           >
-            <Download className="h-3.5 w-3.5 text-[#FF66AA]" />
+            <Download className="h-3.5 w-3.5 text-[#E41B42]" />
             <span>{exportingPng ? "Kaydediliyor..." : "PNG Dışa Aktar"}</span>
           </button>
         </div>
       </div>
 
       {/* Stage area */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
+      <div
+        ref={viewportRef}
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-6"
+      >
         {error && (
           <div className="absolute top-3 right-3 left-3 z-20 rounded-md border border-red-500/40 bg-red-950/90 px-3 py-2 text-xs text-red-200">
             Önizleme hatası: {error}
@@ -237,22 +277,24 @@ export function InteractiveCanvas({
         <div
           ref={stageRef}
           style={{
-            aspectRatio,
+            ...(stageDimensions
+              ? { width: stageDimensions.width, height: stageDimensions.height }
+              : { aspectRatio, maxWidth: 920, width: "100%" }),
             ...(isTransparentOverlay
               ? CHECKERBOARD_STYLE
-              : { backgroundColor: "#080A10" })
+              : { backgroundColor: "#101215" })
           }}
-          className="relative max-h-full w-full max-w-[920px] select-none overflow-hidden rounded border border-[#2B3548] shadow-2xl"
+          className="relative shrink-0 select-none overflow-hidden rounded border border-[rgba(233,228,218,0.12)] shadow-2xl"
         >
           {preview ? (
             <img
               src={preview.dataUrl}
               alt={template.name ?? template.id}
               draggable={false}
-              className="pointer-events-none block h-full w-full object-fill"
+              className="pointer-events-none block h-full w-full object-contain"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-xs text-slate-500">
+            <div className="flex h-full w-full items-center justify-center text-xs text-[#6F6B64]">
               {rendering ? "Canlı önizleme oluşturuluyor..." : "Önizleme bekleniyor"}
             </div>
           )}
@@ -280,15 +322,15 @@ export function InteractiveCanvas({
                     }}
                     className={`group absolute cursor-move transition-colors ${
                       isSelected
-                        ? "border-2 border-[#FF66AA] bg-[#FF66AA]/10"
-                        : "border border-dashed border-sky-400/35 hover:border-sky-300/80 hover:bg-sky-400/5"
+                        ? "border-2 border-[#E41B42] bg-[#E41B42]/10"
+                        : "border border-dashed border-[rgba(233,228,218,0.14)] hover:border-[rgba(233,228,218,0.14)] hover:bg-[#23292E]"
                     }`}
                   >
                     <div
                       className={`pointer-events-none absolute -top-5 left-0 truncate rounded px-1 py-0.5 text-[10px] font-medium whitespace-nowrap ${
                         isSelected
-                          ? "bg-[#FF66AA] text-white"
-                          : "hidden bg-[#0B0E14]/90 text-slate-200 group-hover:block"
+                          ? "bg-[#E41B42] text-white"
+                          : "hidden bg-[#141619]/90 text-[#E9E4DA] group-hover:block"
                       }`}
                     >
                       {layer.id} ({Math.round(layer.x)}, {Math.round(layer.y)})
@@ -298,7 +340,7 @@ export function InteractiveCanvas({
                       <div
                         title="Yeniden Boyutlandır"
                         onPointerDown={(e) => startDrag(e, layer, "resize")}
-                        className="absolute -right-1.5 -bottom-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border border-white bg-[#FF66AA] shadow"
+                        className="absolute -right-1.5 -bottom-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border border-white bg-[#E41B42] shadow"
                       />
                     )}
                   </div>

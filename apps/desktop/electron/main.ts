@@ -94,8 +94,8 @@ function createMainWindow(roots: AppRoots): BrowserWindow {
     minWidth: 1120,
     minHeight: 720,
     show: !isSmokeTest,
-    backgroundColor: "#0B0E14",
-    title: "osu! Replay Studio",
+    backgroundColor: "#141619",
+    title: "osu!Türkiye Replay Studio",
     autoHideMenuBar: true,
     webPreferences: {
       preload: preloadPath,

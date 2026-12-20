@@ -32,6 +32,7 @@ import {
   buildVersusRenderContext,
   formatReplayDateFromIso
 } from "../versus/versus-helpers";
+import osutrLogo from "../../assets/osutr-logo.svg";
 import { computeRemainingSeconds, formatEta } from "./eta";
 
 export interface UltraSimpleViewProps {
@@ -562,38 +563,45 @@ export function UltraSimpleView({
 
   const barColorClass =
     phase === "completed"
-      ? "bg-emerald-500"
+      ? "bg-[#4CC38A]"
       : phase === "failed" || phase === "cancelled"
-        ? "bg-rose-500"
-        : "bg-[#FF66AA]";
+        ? "bg-[#E5484D]"
+        : "bg-[#E41B42]";
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0B0E14] text-slate-100">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#141619] text-[#E9E4DA]">
       {/* Minimal Top Bar */}
-      <header className="flex shrink-0 items-center justify-between border-b border-[#1F2937] bg-[#121722] px-5 py-3">
-        <button
-          type="button"
-          disabled={exiting}
-          onClick={() => void handleExitClick()}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-[#FF66AA]/50 hover:text-white disabled:opacity-50"
-        >
-          {exiting ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <LogOut className="h-3.5 w-3.5 text-[#FF66AA]" />
-          )}
-          <span>Moddan Çık</span>
-        </button>
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[rgba(233,228,218,0.08)] bg-[#101215] px-5">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={exiting}
+            onClick={() => void handleExitClick()}
+            className="studio-btn-ghost h-8 px-2.5 text-xs"
+          >
+            {exiting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} />
+            )}
+            <span>Moddan çık</span>
+          </button>
+          <span className="h-4 w-px bg-[rgba(233,228,218,0.1)]" />
+          <div className="hidden items-center gap-2 sm:flex">
+            <img src={osutrLogo} alt="osu!Türkiye" className="h-5 w-5 object-contain" />
+            <span className="text-xs font-medium text-[#A6A199]">Aşırı basit mod</span>
+          </div>
+        </div>
 
-        <div className="inline-flex rounded-lg border border-[#1F2937] bg-[#0B0E14] p-0.5">
+        <div className="inline-flex rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619] p-0.5">
           <button
             type="button"
             disabled={isBusy}
             onClick={() => void handleToggleSimpleMode("solo")}
-            className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+            className={`rounded-md px-3 py-1 text-xs font-medium transition-colors duration-150 ${
               simpleMode === "solo"
-                ? "bg-[#FF66AA] text-white"
-                : "text-slate-400 hover:text-white"
+                ? "bg-[#E9E4DA] text-[#141619]"
+                : "text-[#A6A199] hover:text-[#E9E4DA]"
             }`}
           >
             Tekli
@@ -602,44 +610,39 @@ export function UltraSimpleView({
             type="button"
             disabled={isBusy}
             onClick={() => void handleToggleSimpleMode("versus")}
-            className={`inline-flex items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors duration-150 ${
               simpleMode === "versus"
-                ? "bg-[#E41B42] text-white"
-                : "text-slate-400 hover:text-white"
+                ? "bg-[#E9E4DA] text-[#141619]"
+                : "text-[#A6A199] hover:text-[#E9E4DA]"
             }`}
           >
-            <Swords className="h-3 w-3" />
-            <span>1v1 Karşılaştırma</span>
+            <Swords className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span>1v1</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => setDanserModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-[#E41B42]/50 hover:text-white disabled:opacity-50"
-          >
-            <Sliders className="h-3.5 w-3.5" style={{ color: simpleMode === "versus" ? "#E41B42" : "#FF66AA" }} />
-            <span>Danser</span>
-            {countOverrideLeaves(
-              simpleMode === "versus"
-                ? settingsRef.current.danserProfiles?.versus
-                : settingsRef.current.danserProfiles?.solo
-            ) > 0 && (
-              <span className="rounded-full bg-white/10 px-1.5 font-mono text-[10px]">
-                {countOverrideLeaves(
-                  simpleMode === "versus"
-                    ? settingsRef.current.danserProfiles?.versus
-                    : settingsRef.current.danserProfiles?.solo
-                )}
-              </span>
-            )}
-          </button>
-          <span className="hidden text-xs font-medium text-slate-400 sm:inline">
-            Aşırı Basit Mod
-          </span>
-        </div>
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => setDanserModalOpen(true)}
+          className="studio-btn-secondary h-8 px-3 text-xs"
+        >
+          <Sliders className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
+          <span>Danser</span>
+          {countOverrideLeaves(
+            simpleMode === "versus"
+              ? settingsRef.current.danserProfiles?.versus
+              : settingsRef.current.danserProfiles?.solo
+          ) > 0 && (
+            <span className="font-mono text-[11px] tabular-nums text-[#E9E4DA]">
+              {countOverrideLeaves(
+                simpleMode === "versus"
+                  ? settingsRef.current.danserProfiles?.versus
+                  : settingsRef.current.danserProfiles?.solo
+              )}
+            </span>
+          )}
+        </button>
       </header>
 
       {/* Main Centered Dropzones */}
@@ -689,7 +692,7 @@ export function UltraSimpleView({
                         setSelectedSkinName(e.target.value);
                         if (e.target.value) setOskFilePath(null);
                       }}
-                      className="h-7 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2 text-xs text-slate-200 focus:border-[#E41B42] focus:outline-none"
+                      className="studio-select h-7 w-full"
                     >
                       <option value="">Varsayılan skin</option>
                       {availableSkins.map((skin) => (
@@ -702,14 +705,14 @@ export function UltraSimpleView({
                 />
 
                 <DropZoneCard
-                  title="Sağ Oyuncu Replay"
+                  title="Sağ oyuncu replay"
                   extensionLabel=".osr"
                   required
                   filePath={rightReplayPath}
                   acceptExtensions={[".osr"]}
                   dialogTitle="Sağ Oyuncu Replay (.osr)"
                   dialogFilters={[{ name: "osu! Replay", extensions: ["osr"] }]}
-                  icon={<Disc className="h-4 w-4" />}
+                  icon={<Disc className="h-4 w-4" strokeWidth={1.5} />}
                   placeholder="Sağ .osr bırakın veya seçin"
                   busy={isBusy}
                   onSelect={(p) => {
@@ -720,13 +723,13 @@ export function UltraSimpleView({
                   onClear={() => setRightReplayPath(null)}
                 />
                 <DropZoneCard
-                  title="Sağ Oyuncu Skin"
+                  title="Sağ oyuncu skin"
                   extensionLabel=".osk"
                   filePath={rightOskFilePath}
                   acceptExtensions={[".osk", ".zip"]}
                   dialogTitle="Sağ Oyuncu Skin (.osk)"
                   dialogFilters={[{ name: "osu! Skin", extensions: ["osk", "zip"] }]}
-                  icon={<Palette className="h-4 w-4" />}
+                  icon={<Palette className="h-4 w-4" strokeWidth={1.5} />}
                   placeholder="Varsayılan veya .osk"
                   busy={isBusy}
                   onSelect={(p) => {
@@ -742,7 +745,7 @@ export function UltraSimpleView({
                         setRightSelectedSkinName(e.target.value);
                         if (e.target.value) setRightOskFilePath(null);
                       }}
-                      className="h-7 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2 text-xs text-slate-200 focus:border-[#E41B42] focus:outline-none"
+                      className="studio-select h-7 w-full"
                     >
                       <option value="">Varsayılan skin</option>
                       {availableSkins.map((skin) => (
@@ -760,7 +763,7 @@ export function UltraSimpleView({
                   value={vsAudioMode}
                   disabled={isBusy}
                   onChange={(e) => setVsAudioMode(e.target.value as VersusAudioMode)}
-                  className="h-9 rounded-lg border border-[#1F2937] bg-[#121722] px-3 text-xs text-slate-200 focus:border-[#E41B42] focus:outline-none"
+                  className="studio-select h-9 bg-[#1B1F23]"
                 >
                   {AUDIO_MODE_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -772,7 +775,7 @@ export function UltraSimpleView({
                   value={vsBgPreset}
                   disabled={isBusy}
                   onChange={(e) => setVsBgPreset(e.target.value as VersusBackgroundPreset)}
-                  className="h-9 rounded-lg border border-[#1F2937] bg-[#121722] px-3 text-xs text-slate-200 focus:border-[#E41B42] focus:outline-none"
+                  className="studio-select h-9 bg-[#1B1F23]"
                 >
                   {BACKGROUND_PRESET_OPTIONS.filter((b) => b.id !== "custom").map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -869,8 +872,8 @@ export function UltraSimpleView({
                       setSelectedSkinName(e.target.value);
                       if (e.target.value) setOskFilePath(null);
                     }}
-                    aria-label="Kurulu Skin Seç"
-                    className="h-7 flex-1 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2 text-xs text-slate-200 focus:border-[#FF66AA] focus:outline-none disabled:opacity-50"
+                    aria-label="Kurulu skin seç"
+                    className="studio-select h-7 flex-1"
                   >
                     <option value="">
                       {oskFilePath ? "Özel .osk seçili" : "Kurulu skin seçin (zorunlu)"}
@@ -886,9 +889,9 @@ export function UltraSimpleView({
                     onClick={() => void loadSkins()}
                     disabled={loadingSkins || isBusy}
                     title="Skin listesini yenile"
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#1F2937] bg-[#0B0E14] text-slate-400 hover:text-white disabled:opacity-50"
+                    className="studio-btn-secondary h-7 w-7 shrink-0 p-0"
                   >
-                    <RefreshCw className={loadingSkins ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
+                    <RefreshCw className={loadingSkins ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} strokeWidth={1.5} />
                   </button>
                 </div>
               }
@@ -899,15 +902,15 @@ export function UltraSimpleView({
           {/* Temporary .osz fallback shown ONLY when automatic beatmap lookup fails */}
           {needsOsz && (
             <DropZoneCard
-              title="Eksik Beatmap Paketi"
+              title="Eksik beatmap paketi"
               extensionLabel=".osz"
               required
               filePath={oszPath}
               acceptExtensions={[".osz"]}
               dialogTitle="osu! Beatmap (.osz) Seç"
               dialogFilters={[{ name: "osu! Beatmap Paketi", extensions: ["osz"] }]}
-              icon={<FileAudio className="h-4 w-4" />}
-              placeholder="Harita bulunamadı — .osz dosyasını buraya bırakın"
+              icon={<FileAudio className="h-4 w-4" strokeWidth={1.5} />}
+              placeholder="Harita bulunamadı · .osz bırakın"
               busy={isBusy}
               onSelect={(p) => {
                 setOszPath(p);
@@ -918,59 +921,59 @@ export function UltraSimpleView({
           )}
 
           {errorText && (
-            <div className="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-200">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <div className="flex items-start gap-2 rounded-lg border border-[#E5484D]/30 bg-[#E5484D]/10 px-3.5 py-2.5 text-xs text-[#E9E4DA]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E5484D]" strokeWidth={1.5} />
               <span className="flex-1">{errorText}</span>
               <button
                 type="button"
                 onClick={() => setErrorText(null)}
-                className="text-rose-300 hover:text-white"
+                className="text-[#A6A199] hover:text-[#E9E4DA]"
                 aria-label="Hata mesajını kapat"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"
               disabled={!canQuickThumb}
               onClick={() => void handleQuickThumbnail()}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[#FF66AA]/50 bg-[#121722] px-6 text-sm font-semibold text-slate-100 transition-colors hover:bg-[#1B2233] disabled:cursor-not-allowed disabled:opacity-40"
+              className="studio-btn-secondary h-11 px-6 text-sm"
             >
               {isBusy ? (
-                <Loader2 className="h-4.5 w-4.5 animate-spin text-[#FF66AA]" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <ImageIcon className="h-4.5 w-4.5 text-[#FF66AA]" />
+                <ImageIcon className="h-4 w-4 text-[#A6A199]" strokeWidth={1.5} />
               )}
-              <span>{simpleMode === "versus" ? "Sadece 1v1 Thumbnail" : "Sadece Thumbnail"}</span>
+              <span>{simpleMode === "versus" ? "Sadece 1v1 thumbnail" : "Sadece thumbnail"}</span>
             </button>
 
             <button
               type="button"
               disabled={!canStart}
               onClick={() => void handleStart()}
-              className="inline-flex h-12 min-w-52 items-center justify-center gap-2 rounded-xl bg-[#FF66AA] px-8 text-sm font-semibold text-white transition-colors hover:bg-[#E55395] disabled:cursor-not-allowed disabled:opacity-40"
+              className="studio-btn-primary h-11 min-w-52 px-8 text-sm"
             >
               {isBusy ? (
-                <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Play className="h-4.5 w-4.5 fill-current" />
+                <Play className="h-4 w-4 fill-current" />
               )}
-              <span>{isBusy ? "İşleniyor..." : "Başla"}</span>
+              <span>{isBusy ? "İşleniyor" : "Başla"}</span>
             </button>
           </div>
         </div>
       </main>
 
-      {/* Bottom Bar: ONLY Loading Bar + ETA (+ Cancel while running / Open Folder when completed) */}
-      <footer className="shrink-0 border-t border-[#1F2937] bg-[#121722] px-6 py-4">
+      {/* Bottom Bar: Loading Bar + ETA */}
+      <footer className="shrink-0 border-t border-[rgba(233,228,218,0.08)] bg-[#101215] px-6 py-4">
         <div className="mx-auto flex w-full max-w-4xl items-center gap-4">
           <div className="min-w-0 flex-1">
-            <div className="h-3 w-full overflow-hidden rounded-full bg-[#0B0E14] ring-1 ring-[#1F2937]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#23292E]">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
+                className={`h-full rounded-full transition-[width,background-color] duration-300 ${barColorClass}`}
                 style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
               />
             </div>
@@ -979,38 +982,39 @@ export function UltraSimpleView({
           <div className="flex shrink-0 items-center gap-3 text-xs tabular-nums">
             {phase === "completed" ? (
               <>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Tamamlandı (%100)
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#4CC38A]">
+                  <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} />
+                  Tamamlandı · 100%
                 </span>
                 <button
                   type="button"
                   onClick={() => void handleOpenOutput()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-medium text-emerald-200 hover:bg-emerald-500/25"
+                  className="studio-btn-secondary h-7 px-3 text-xs"
                 >
-                  <FolderOpen className="h-3.5 w-3.5" />
-                  <span>Klasörü Aç</span>
+                  <FolderOpen className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
+                  <span>Klasörü aç</span>
                 </button>
               </>
             ) : isBusy ? (
               <>
-                <span className="font-mono text-slate-200">{Math.round(percent)}%</span>
-                <span className="text-slate-400">
-                  ETA: <strong className="font-mono text-slate-100">{formatEta(remainingSeconds)}</strong>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[#E9E4DA]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#E41B42]" />
+                  {Math.round(percent)}%
+                </span>
+                <span className="text-[#A6A199]">
+                  ETA <strong className="font-mono font-medium text-[#E9E4DA]">{formatEta(remainingSeconds)}</strong>
                 </span>
                 <button
                   type="button"
                   disabled={phase !== "running"}
                   onClick={() => void handleCancel()}
-                  className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-500/20 disabled:opacity-40"
+                  className="studio-btn-secondary h-7 px-2.5 text-[11px] hover:border-[#E5484D]/50 hover:text-[#E5484D]"
                 >
                   İptal
                 </button>
               </>
             ) : (
-              <span className="font-mono text-slate-500">
-                ETA: —
-              </span>
+              <span className="font-mono text-[#6F6B64]">ETA —</span>
             )}
           </div>
         </div>

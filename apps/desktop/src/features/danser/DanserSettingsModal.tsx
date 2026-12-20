@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type JSX } from "react";
 import {
   AlertTriangle,
   Check,
@@ -252,42 +252,73 @@ export function DanserSettingsModal({
     }
   }, [baseConfig, onSaved, overrides, profileKey]);
 
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const titleId = useId();
+  const pressedOutsideRef = useRef(false);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
+
   if (!open) return null;
 
   const isVersus = profileKey === "versus";
-  const accent = isVersus ? "#E41B42" : "#FF66AA";
+
+  const isOutsideDialog = (e: React.PointerEvent<HTMLDialogElement>): boolean => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return (
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom
+    );
+  };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Danser Ayarları — ${profileLabel}`}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClose={onClose}
+      onPointerDown={(e) => {
+        pressedOutsideRef.current = isOutsideDialog(e);
+      }}
+      onPointerUp={(e) => {
+        if (pressedOutsideRef.current && isOutsideDialog(e)) {
+          onClose();
+        }
+        pressedOutsideRef.current = false;
+      }}
+      className="m-auto h-[86vh] w-[calc(100vw-2rem)] max-w-5xl overflow-hidden rounded-2xl border border-[rgba(233,228,218,0.12)] bg-[#141619] p-0 text-[#E9E4DA] shadow-2xl open:flex open:flex-col"
     >
-      <div className="flex h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#243044] bg-[#0E131D] shadow-2xl">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {/* Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] bg-[#121722] px-5 py-3.5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(233,228,218,0.08)] bg-[#101215] px-5 py-3.5">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <Sliders className="h-4.5 w-4.5 shrink-0" style={{ color: accent }} />
-              <h2 className="truncate text-sm font-bold text-white">
-                Danser Ayarları — {profileLabel}
-              </h2>
-              <span
-                className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                style={{
-                  backgroundColor: `${accent}22`,
-                  color: accent,
-                  border: `1px solid ${accent}44`
-                }}
-              >
-                {totalModified} özel ayar
+            <div className="flex items-center gap-2.5">
+              <Sliders className="h-4 w-4 shrink-0 text-[#A6A199]" strokeWidth={1.5} />
+              <h1 id={titleId} className="truncate text-sm font-semibold text-[#E9E4DA]">
+                Danser ayarları · {profileLabel}
+              </h1>
+              <span className="font-mono text-[11px] tabular-nums text-[#A6A199]">
+                {totalModified} özel
               </span>
             </div>
-            <p className="mt-0.5 text-[11px] text-slate-400">
+            <p className="mt-0.5 text-[11px] text-[#6F6B64]">
               {isVersus
-                ? "1v1 modu için ayrı profil. PPCounter, HitCounter ve StrainGraph elle değiştirilmezse otomatik 4:3 sağ kenara hizalanır."
-                : "Tekli render için ayrı profil. Orijinal config/Render.json dosyası asla değiştirilmez."}
+                ? "1v1 profili · PPCounter, HitCounter ve StrainGraph otomatik 4:3 sağ kenara hizalanır"
+                : "Tekli render profili · Orijinal config/Render.json değiştirilmez"}
             </p>
           </div>
 
@@ -296,24 +327,23 @@ export function DanserSettingsModal({
               type="button"
               disabled={totalModified === 0 || saving}
               onClick={handleResetAll}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white disabled:opacity-40"
+              className="studio-btn-secondary h-8 px-3 text-xs"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Tümünü Sıfırla</span>
+              <RotateCcw className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
+              <span>Tümünü sıfırla</span>
             </button>
             <button
               type="button"
               disabled={saving || loading}
               onClick={() => void handleSave()}
-              className="inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-50"
-              style={{ backgroundColor: accent }}
+              className="studio-btn-primary h-8 px-4 text-xs"
             >
               {saving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : savedFlash ? (
-                <Check className="h-3.5 w-3.5" />
+                <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
               ) : (
-                <Save className="h-3.5 w-3.5" />
+                <Save className="h-3.5 w-3.5" strokeWidth={1.5} />
               )}
               <span>{savedFlash ? "Kaydedildi" : "Kaydet"}</span>
             </button>
@@ -321,32 +351,33 @@ export function DanserSettingsModal({
               type="button"
               onClick={onClose}
               aria-label="Kapat"
-              className="rounded-lg border border-[#1F2937] bg-[#0B0E14] p-1.5 text-slate-400 hover:text-white"
+              className="studio-btn-ghost h-8 w-8 p-0"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" strokeWidth={1.5} />
             </button>
           </div>
         </header>
 
         {/* Search Strip */}
-        <div className="border-b border-[#1F2937] bg-[#101520] px-5 py-2.5">
+        <div className="border-b border-[rgba(233,228,218,0.08)] bg-[#141619] px-5 py-2.5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6F6B64]" strokeWidth={1.5} />
             <input
               type="text"
+              autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Ayar ara... (örn: PPCounter, HitCounter, Dim, MotionBlur, Cursor, Volume)"
-              className="h-8.5 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] pl-9 pr-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-slate-500 focus:outline-none"
+              placeholder="Ayar ara (PPCounter, HitCounter, Dim, MotionBlur, Cursor, Volume)"
+              className="studio-input h-8.5 pl-9 pr-8"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6F6B64] hover:text-[#E9E4DA]"
                 aria-label="Aramayı temizle"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>
             )}
           </div>
@@ -356,7 +387,7 @@ export function DanserSettingsModal({
         <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* Sidebar */}
           {!searchQuery.trim() && (
-            <aside className="w-56 shrink-0 overflow-y-auto border-r border-[#1F2937] bg-[#111622] p-2.5 space-y-1">
+            <aside className="w-56 shrink-0 space-y-1 overflow-y-auto border-r border-[rgba(233,228,218,0.08)] bg-[#101215] p-2.5">
               {CATEGORIES.filter((cat) => allLeavesByCategory.has(cat.id)).map((cat) => {
                 const modCount = categoryModifiedCount(cat.id);
                 const active = activeCategory === cat.id;
@@ -367,8 +398,8 @@ export function DanserSettingsModal({
                     onClick={() => setActiveCategory(cat.id)}
                     className={`w-full rounded-lg px-3 py-2 text-left transition-colors ${
                       active
-                        ? "bg-slate-800/80 text-white"
-                        : "text-slate-400 hover:bg-slate-800/40 hover:text-slate-200"
+                        ? "bg-[#23292E]/80 text-white"
+                        : "text-[#A6A199] hover:bg-[#23292E]/40 hover:text-[#E9E4DA]"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -376,13 +407,13 @@ export function DanserSettingsModal({
                       {modCount > 0 && (
                         <span
                           className="rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold"
-                          style={{ backgroundColor: `${accent}28`, color: accent }}
+                          style={{ backgroundColor: "rgba(228,27,66,0.16)", color: "#E41B42" }}
                         >
                           {modCount}
                         </span>
                       )}
                     </div>
-                    <div className="truncate text-[10px] text-slate-500">{cat.subtitle}</div>
+                    <div className="truncate text-[10px] text-[#6F6B64]">{cat.subtitle}</div>
                   </button>
                 );
               })}
@@ -392,8 +423,8 @@ export function DanserSettingsModal({
           {/* Field List */}
           <div className="min-w-0 flex-1 overflow-y-auto p-4 space-y-2">
             {loading ? (
-              <div className="flex h-full items-center justify-center gap-2 text-xs text-slate-400">
-                <Loader2 className="h-4 w-4 animate-spin" style={{ color: accent }} />
+              <div className="flex h-full items-center justify-center gap-2 text-xs text-[#A6A199]">
+                <Loader2 className="h-4 w-4 animate-spin" style={{ color: "#A6A199" }} />
                 <span>Danser ayarları yükleniyor...</span>
               </div>
             ) : error ? (
@@ -402,7 +433,7 @@ export function DanserSettingsModal({
                 <span>{error}</span>
               </div>
             ) : visibleLeaves.length === 0 ? (
-              <div className="flex h-40 items-center justify-center text-xs text-slate-500">
+              <div className="flex h-40 items-center justify-center text-xs text-[#6F6B64]">
                 Eşleşen ayar bulunamadı.
               </div>
             ) : (
@@ -419,8 +450,8 @@ export function DanserSettingsModal({
                     key={leaf.dotPath}
                     className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 transition-colors ${
                       isModified
-                        ? "border-slate-600/80 bg-[#161D2B]"
-                        : "border-[#1F2937] bg-[#111622]/70"
+                        ? "border-[rgba(233,228,218,0.22)] bg-[#23292E]"
+                        : "border-[rgba(233,228,218,0.08)] bg-[#101215]/70"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
@@ -428,15 +459,15 @@ export function DanserSettingsModal({
                         {isModified && (
                           <span
                             className="h-1.5 w-1.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: accent }}
+                            style={{ backgroundColor: "#E41B42" }}
                           />
                         )}
-                        <span className="truncate font-mono text-xs font-medium text-slate-200">
+                        <span className="truncate font-mono text-xs font-medium text-[#E9E4DA]">
                           {searchQuery.trim() ? leaf.dotPath : leaf.label}
                         </span>
                       </div>
                       {isModified && (
-                        <div className="mt-0.5 font-mono text-[10px] text-slate-500">
+                        <div className="mt-0.5 font-mono text-[10px] text-[#6F6B64]">
                           Varsayılan: {JSON.stringify(leaf.baseValue)}
                         </div>
                       )}
@@ -448,7 +479,7 @@ export function DanserSettingsModal({
                           type="button"
                           onClick={() => handleFieldChange(leaf.path, !currentVal)}
                           className={`relative h-6 w-11 rounded-full transition-colors ${
-                            currentVal ? "bg-emerald-500" : "bg-slate-700"
+                            currentVal ? "bg-emerald-500" : "bg-[#23292E]"
                           }`}
                           aria-pressed={currentVal}
                         >
@@ -462,7 +493,7 @@ export function DanserSettingsModal({
                         <select
                           value={String(currentVal ?? "")}
                           onChange={(e) => handleFieldChange(leaf.path, e.target.value)}
-                          className="h-8 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 text-xs text-slate-100 focus:border-slate-500 focus:outline-none"
+                          className="h-8 rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 text-xs text-[#E9E4DA] focus:border-[rgba(233,228,218,0.28)] focus:outline-none"
                         >
                           {enumOpts.map((opt) => (
                             <option key={opt} value={opt}>
@@ -484,7 +515,7 @@ export function DanserSettingsModal({
                             title={`H:${Math.round(currentVal.Hue)} S:${currentVal.Saturation.toFixed(2)} V:${currentVal.Value.toFixed(2)}`}
                           />
                           {(["Hue", "Saturation", "Value"] as const).map((ch) => (
-                            <label key={ch} className="flex items-center gap-1 text-[10px] text-slate-400">
+                            <label key={ch} className="flex items-center gap-1 text-[10px] text-[#A6A199]">
                               <span>{ch[0]}</span>
                               <input
                                 type="range"
@@ -498,7 +529,7 @@ export function DanserSettingsModal({
                                     [ch]: Number(e.target.value)
                                   })
                                 }
-                                className="w-16 accent-rose-500"
+                                className="w-16 accent-[#E41B42]"
                               />
                             </label>
                           ))}
@@ -515,7 +546,7 @@ export function DanserSettingsModal({
                               onChange={(e) =>
                                 handleFieldChange(leaf.path, Number(e.target.value))
                               }
-                              className="w-24 accent-rose-500"
+                              className="w-24 accent-[#E41B42]"
                             />
                           )}
                           <input
@@ -526,7 +557,7 @@ export function DanserSettingsModal({
                               const n = Number(e.target.value);
                               if (Number.isFinite(n)) handleFieldChange(leaf.path, n);
                             }}
-                            className="h-8 w-24 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2 font-mono text-xs text-slate-100 focus:border-slate-500 focus:outline-none"
+                            className="h-8 w-24 rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2 font-mono text-xs text-[#E9E4DA] focus:border-[rgba(233,228,218,0.28)] focus:outline-none"
                           />
                         </div>
                       ) : typeof currentVal === "string" ? (
@@ -534,7 +565,7 @@ export function DanserSettingsModal({
                           type="text"
                           value={currentVal}
                           onChange={(e) => handleFieldChange(leaf.path, e.target.value)}
-                          className="h-8 w-44 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 text-xs text-slate-100 focus:border-slate-500 focus:outline-none"
+                          className="h-8 w-44 rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 text-xs text-[#E9E4DA] focus:border-[rgba(233,228,218,0.28)] focus:outline-none"
                         />
                       ) : (
                         <textarea
@@ -548,7 +579,7 @@ export function DanserSettingsModal({
                               // keep previous value on invalid JSON
                             }
                           }}
-                          className="w-60 rounded-lg border border-[#1F2937] bg-[#0B0E14] p-1.5 font-mono text-[10px] text-slate-200 focus:border-slate-500 focus:outline-none"
+                          className="w-60 rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619] p-1.5 font-mono text-[10px] text-[#E9E4DA] focus:border-[rgba(233,228,218,0.28)] focus:outline-none"
                         />
                       )}
 
@@ -557,7 +588,7 @@ export function DanserSettingsModal({
                           type="button"
                           onClick={() => handleFieldReset(leaf.path)}
                           title="Varsayılana döndür"
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#1F2937] bg-[#0B0E14] text-slate-400 hover:text-white"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619] text-[#A6A199] hover:text-white"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                         </button>
@@ -570,6 +601,6 @@ export function DanserSettingsModal({
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
