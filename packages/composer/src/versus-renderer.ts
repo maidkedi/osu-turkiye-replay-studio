@@ -520,13 +520,13 @@ export async function composeVersusOverlay(
   const leftPlayer = versusContext.left.context.player;
   const rightPlayer = versusContext.right.context.player;
 
-  // Left username (cream bar path3: x=231.7..636.5, avatar covers left up to ~276 -> center 448)
+  // Left username (cream bar path3: x=231.7..636.5, mode icon ends ~335, global pill starts ~518.7 -> keep clear inside 340..516)
   drawAutoText(ctx, leftPlayer.username, {
-    x: 446 * s,
-    y: 67 * s,
-    maxWidth: 250 * s,
-    fontSize: 30 * s,
-    minFontSize: 16 * s,
+    x: 428 * s,
+    y: 64 * s,
+    maxWidth: 176 * s,
+    fontSize: 28 * s,
+    minFontSize: 14 * s,
     fontFamily: MEDIUM_FONT,
     weight: 600,
     color: "#23292e",
@@ -580,13 +580,13 @@ export async function composeVersusOverlay(
     });
   }
 
-  // Right username (dark bar path54: x=1300..1705, global pill ends ~1400, mode badge ~1577 -> center 1486)
+  // Right username (dark bar path54: x=1300..1705, global pill ends ~1400, mode badge ~1577 -> keep clear inside 1402..1570)
   drawAutoText(ctx, rightPlayer.username, {
     x: 1486 * s,
-    y: 66 * s,
-    maxWidth: 178 * s,
+    y: 64 * s,
+    maxWidth: 168 * s,
     fontSize: 28 * s,
-    minFontSize: 15 * s,
+    minFontSize: 14 * s,
     fontFamily: MEDIUM_FONT,
     weight: 600,
     color: "#e9e4da",
@@ -817,17 +817,26 @@ export async function composeVersusThumbnail(
   await drawCircleAvatar(versusContext.left.context.player.avatarPath, 78, 108, 257, 256);
   await drawCircleAvatar(versusContext.right.context.player.avatarPath, 945, 108, 257, 256);
 
-  // 6. Player names, country ranks, and center VS (Figma 1865:6345)
+  // 6. Player names, country ranks, and center VS (Figma 1865:6345 with dynamic non-overlap bounds)
   const lp = versusContext.left.context.player;
   const rp = versusContext.right.context.player;
   const textShadow = { color: "rgba(0,0,0,0.85)", blur: 28, offsetX: 0, offsetY: 2 };
 
+  // Measure real "VS" half-width so long ranks auto-shrink with a clean gap before hitting VS.
+  ctx.save();
+  ctx.font = `900 132px ${BLACK_FONT}`;
+  const vsHalfW = Math.ceil(ctx.measureText("VS").width / 2);
+  ctx.restore();
+  const vsGap = 22;
+  const leftRankMaxW = Math.max(100, (640 - vsHalfW - vsGap) - 352);
+  const rightRankMaxW = Math.max(100, 928 - (640 + vsHalfW + vsGap));
+
   drawAutoText(ctx, lp.username, {
-    x: 350,
-    y: 148,
-    maxWidth: 460,
-    fontSize: 78,
-    minFontSize: 36,
+    x: 352,
+    y: 142,
+    maxWidth: 540,
+    fontSize: 72,
+    minFontSize: 26,
     fontFamily: DEFAULT_FONT,
     weight: 700,
     color: "#E9E4DA",
@@ -837,11 +846,11 @@ export async function composeVersusThumbnail(
 
   const leftTr = lp.countryRank ? `${lp.countryCode}#${lp.countryRank}` : lp.countryCode;
   drawAutoText(ctx, leftTr, {
-    x: 350,
-    y: 218,
-    maxWidth: 260,
-    fontSize: 58,
-    minFontSize: 28,
+    x: 352,
+    y: 220,
+    maxWidth: leftRankMaxW,
+    fontSize: 52,
+    minFontSize: 20,
     fontFamily: DEFAULT_FONT,
     weight: 700,
     color: "#E9E4DA",
@@ -853,8 +862,8 @@ export async function composeVersusThumbnail(
   drawAutoText(ctx, "VS", {
     x: 640,
     y: 247,
-    maxWidth: 220,
-    fontSize: 138,
+    maxWidth: 210,
+    fontSize: 132,
     minFontSize: 80,
     fontFamily: BLACK_FONT,
     weight: 900,
@@ -865,11 +874,11 @@ export async function composeVersusThumbnail(
 
   const rightTr = rp.countryRank ? `${rp.countryCode}#${rp.countryRank}` : rp.countryCode;
   drawAutoText(ctx, rightTr, {
-    x: 930,
-    y: 270,
-    maxWidth: 260,
-    fontSize: 58,
-    minFontSize: 28,
+    x: 928,
+    y: 274,
+    maxWidth: rightRankMaxW,
+    fontSize: 52,
+    minFontSize: 20,
     fontFamily: DEFAULT_FONT,
     weight: 700,
     color: "#E9E4DA",
@@ -878,11 +887,11 @@ export async function composeVersusThumbnail(
   });
 
   drawAutoText(ctx, rp.username, {
-    x: 930,
-    y: 340,
-    maxWidth: 460,
-    fontSize: 78,
-    minFontSize: 36,
+    x: 928,
+    y: 348,
+    maxWidth: 540,
+    fontSize: 72,
+    minFontSize: 26,
     fontFamily: DEFAULT_FONT,
     weight: 700,
     color: "#E9E4DA",

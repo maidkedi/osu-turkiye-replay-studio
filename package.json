@@ -13,6 +13,7 @@
     "build:worker": "pnpm --filter @osu-render/worker build",
     "package:win": "tsx scripts/package-win.ts",
     "package:setup": "tsx scripts/package-win.ts --setup",
+    "package:linux": "tsx scripts/package-linux.ts",
     "worker": "pnpm --filter @osu-render/worker start --",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.root.json --noEmit",
     "test": "pnpm -r test && vitest run tests/core-e2e tests/e2e",

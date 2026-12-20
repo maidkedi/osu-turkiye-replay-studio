@@ -86,15 +86,26 @@ function killProcessTree(pid: number): void {
   }
 }
 
-function buildEnv(ffmpegBinDir: string): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-
-  const updatedPath = `${ffmpegBinDir}${path.delimiter}${process.env.PATH ?? ""}`;
+export function buildDanserEnv(
+  ffmpegBinDir: string,
+  danserDir: string,
+  platform: NodeJS.Platform = process.platform,
+  baseEnv: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...baseEnv };
+  const sep = platform === "win32" ? ";" : ":";
+  const updatedPath = baseEnv.PATH ? `${ffmpegBinDir}${sep}${baseEnv.PATH}` : ffmpegBinDir;
 
   // Handle Windows case-insensitive PATH/Path keys.
   env.PATH = updatedPath;
-  if ("Path" in process.env) {
+  if ("Path" in baseEnv) {
     env.Path = updatedPath;
+  }
+
+  // On Linux, danser-go bundles libbass.so, libbass_fx.so, libbassmix.so beside danser-cli.
+  if (platform === "linux") {
+    const existingLd = baseEnv.LD_LIBRARY_PATH;
+    env.LD_LIBRARY_PATH = existingLd ? `${danserDir}:${existingLd}` : danserDir;
   }
 
   return env;
@@ -139,8 +150,8 @@ export async function runDanserPass1(
   emitter?: EventEmitter
 ): Promise<{ rawVideoPath: string }> {
   const args = buildDanserCliArgs(options);
-  const env = buildEnv(options.ffmpegBinDir);
   const cwd = path.dirname(options.danserBinPath);
+  const env = buildDanserEnv(options.ffmpegBinDir, cwd);
 
   return new Promise<{ rawVideoPath: string }>((resolve, reject) => {
     let settled = false;

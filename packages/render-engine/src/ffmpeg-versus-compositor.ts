@@ -39,9 +39,6 @@ export function buildFfmpegVersusArgs(
     "-i", `color=c=black:s=${options.width}x${options.height}:r=${fps}:d=${dur}`,
     "-i", options.leftVideoPath,
     "-i", options.rightVideoPath,
-    "-loop", "1",
-    "-framerate", String(fps),
-    "-t", dur,
     "-i", options.overlayPngPath
   ];
 
@@ -51,7 +48,7 @@ export function buildFfmpegVersusArgs(
     `[2:v]scale=${right.width}:${right.height}:flags=lanczos,setsar=1[v2]`,
     `[0:v][v1]overlay=x=${left.x}:y=${left.y}:eof_action=repeat[s1]`,
     `[s1][v2]overlay=x=${right.x}:y=${right.y}:eof_action=repeat[s2]`,
-    `[s2][3:v]overlay=x=0:y=0:shortest=0,format=yuv420p[vout]`
+    `[s2][3:v]overlay=x=0:y=0:repeatlast=1:shortest=0,format=yuv420p[vout]`
   ];
 
   let audioArgs: string[];
@@ -80,7 +77,7 @@ export function buildFfmpegVersusArgs(
   if (encoder === "h264_nvenc") {
     args.push(
       "-c:v", "h264_nvenc",
-      "-preset", options.preset ?? "p7",
+      "-preset", options.preset ?? "p5",
       "-profile:v", "high",
       "-rc", "vbr",
       "-cq", String(options.cq ?? 22),
@@ -89,7 +86,7 @@ export function buildFfmpegVersusArgs(
   } else {
     args.push(
       "-c:v", "libx264",
-      "-preset", options.preset ?? "faster",
+      "-preset", options.preset ?? "veryfast",
       "-profile:v", "high",
       "-crf", String(options.cq ?? 22)
     );

@@ -27,6 +27,7 @@ import {
   type CardPageData
 } from "@osu-render/player-card";
 import { resolveSkinSelection } from "./osk-manager.js";
+import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
 import { runDanserPass1 } from "./danser-runner.js";
 import { computeOverlayTiming, probeVideoInfo } from "./timing.js";
@@ -154,6 +155,13 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
   const tempOutputDir = path.join(req.outputDir, `_tmp_${req.jobId.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
   await mkdir(tempOutputDir, { recursive: true });
 
+  // Stage only this beatmap folder so danser-cli never scans thousands of maps on startup.
+  const stagedSongs = await stageSingleBeatmapSongsDir(
+    context.beatmap.osuFilePath,
+    tempOutputDir,
+    settings.osuSongsDir
+  );
+
   // ── Oyuncu kartı: danser'dan önceki kararlar ───────────────────────────
   const cardOpts = req.playerCard?.enabled ? req.playerCard : null;
   const cardWarnings: string[] = [];
@@ -187,13 +195,15 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
     jobId: req.jobId,
     baseRenderConfigPath: settings.renderConfigPath,
     danserDir: path.dirname(settings.danserBinPath),
-    osuSongsDir: settings.osuSongsDir,
+    osuSongsDir: stagedSongs.songsDir,
     osuSkinsDir: settings.osuSkinsDir,
     osuReplaysDir: settings.osuReplaysDir,
     skinName: preparedSkin.skinName,
     tempOutputDir,
     platformProfile: req.platformProfile,
-    nvencAvailable: settings.preferredEncoder !== "libx264",
+    nvencAvailable:
+      settings.preferredEncoder === "h264_nvenc" ||
+      (settings.preferredEncoder === "auto" && process.platform === "win32"),
     resolutionOverride: req.resolutionOverride,
     danserOverrides: cardPlan
       ? mergeDanserOverrides(req.danserOverrides, cardPlan.danserOverrides)
@@ -214,9 +224,19 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
       emitStage("danser_pass1", 0, 15, "Starting danser recording pass…");
 
       const pass1Emitter = new EventEmitter();
+      let lastStartupLogMs = 0;
       pass1Emitter.on("progress", (payload: { percent: number }) => {
         const p = Math.min(100, Math.max(0, payload.percent));
         emitStage("danser_pass1", p, 15 + p * 0.45, `Danser recording: ${p.toFixed(1)}%`);
+      });
+      pass1Emitter.on("log", (payload: { line: string }) => {
+        const now = Date.now();
+        if (now - lastStartupLogMs < 1500) return;
+        if (/(?:Database|Importing|Loading|Initializing|Starting encoding|Audio|Skin)/i.test(payload.line)) {
+          lastStartupLogMs = now;
+          const clean = payload.line.trim().slice(0, 120);
+          emitStage("danser_pass1", 0, 15, `Danser: ${clean}`);
+        }
       });
 
       const pass1Res = await runDanserPass1(
@@ -228,6 +248,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
           outBaseName: `${slug}_raw`,
           tempOutputDir,
           extraArgs: cardPlan?.extraArgs,
+          nodbcheck: true,
           signal: options.signal
         },
         pass1Emitter
@@ -460,7 +481,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
         overlays,
         encoder: patched.encoder,
         cq: 22,
-        preset: patched.encoder === "h264_nvenc" ? "p7" : "faster",
+        preset: patched.encoder === "h264_nvenc" ? "p5" : "veryfast",
         signal: options.signal
       },
       pass2Emitter
@@ -523,6 +544,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
     return manifest;
   } finally {
     await patched.cleanup();
+    await stagedSongs.cleanup();
     await rm(tempOutputDir, { recursive: true, force: true }).catch(() => {});
   }
 }

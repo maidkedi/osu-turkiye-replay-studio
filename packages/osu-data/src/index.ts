@@ -18,8 +18,8 @@ import {
   computeModdedBeatmapStats,
   parseOsuContent
 } from "./osu-parser.js";
-import { resolveOfficialScorePp, resolvePlayerProfile } from "./osu-api-client.js";
-import { locateOrDownloadBeatmap } from "./beatmap-locator.js";
+import { lookupBeatmapSetIdByMd5, resolveOfficialScorePp, resolvePlayerProfile } from "./osu-api-client.js";
+import { downloadBeatmapByMd5FromMirror, findBeatmapByMd5Local } from "./beatmap-locator.js";
 import { ROSU_PP_ENGINE_ID } from "./rosu-pp-202607.js";
 
 export * from "./mods-and-grade.js";
@@ -102,26 +102,52 @@ export async function buildRenderContextWithMeta(
   let resolvedOsuPath: string | null = explicitOsuPath.length > 0 ? explicitOsuPath : null;
   let beatmapFound = resolvedOsuPath !== null;
 
+  const apiOptions = {
+    clientId: options.settings.osuApi?.clientId ?? null,
+    clientSecret: options.settings.osuApi?.clientSecret ?? null,
+    cacheDir: options.settings.cacheDir,
+    fetchFn: options.fetchFn,
+    signal: options.signal,
+    timeoutMs: options.apiTimeoutMs ?? options.metadataTimeoutMs
+  };
+
   if (resolvedOsuPath === null) {
-    const located = await locateOrDownloadBeatmap(replay.beatmapMd5, {
+    const onStage = (stage: "osu_db" | "songs_scan" | "mirror_lookup" | "mirror_download", message: string): void => {
+      if (stage === "osu_db" || stage === "songs_scan") {
+        options.onProgress?.("scanning_local", message);
+      } else {
+        options.onProgress?.("downloading_mirror", message);
+      }
+    };
+
+    let located = await findBeatmapByMd5Local(replay.beatmapMd5, {
       osuSongsDir: options.settings.osuSongsDir,
       cacheDir: options.settings.cacheDir,
       indexFilePath: options.indexFilePath,
-      mirrors: options.settings.beatmapMirrors,
-      beatmapSetIdHint: options.beatmapSetIdHint ?? null,
-      fetchFn: options.fetchFn,
       signal: options.signal,
-      metadataTimeoutMs: options.metadataTimeoutMs,
-      downloadTimeoutMs: options.downloadTimeoutMs,
-      onStage: (stage, message) => {
-        if (stage === "osu_db" || stage === "songs_scan") {
-          options.onProgress?.("scanning_local", message);
-        } else {
-          options.onProgress?.("downloading_mirror", message);
-        }
-      },
+      onStage,
       onWarning: pushWarning
     });
+
+    if (located === null && ((options.settings.beatmapMirrors ?? []).length > 0 || options.beatmapSetIdHint)) {
+      const setIdHint =
+        options.beatmapSetIdHint ??
+        (await lookupBeatmapSetIdByMd5(replay.beatmapMd5, apiOptions));
+
+      located = await downloadBeatmapByMd5FromMirror(replay.beatmapMd5, {
+        osuSongsDir: options.settings.osuSongsDir,
+        cacheDir: options.settings.cacheDir,
+        indexFilePath: options.indexFilePath,
+        mirrors: options.settings.beatmapMirrors,
+        beatmapSetIdHint: setIdHint,
+        fetchFn: options.fetchFn,
+        signal: options.signal,
+        metadataTimeoutMs: options.metadataTimeoutMs,
+        downloadTimeoutMs: options.downloadTimeoutMs,
+        onStage,
+        onWarning: pushWarning
+      });
+    }
 
     if (located === null || located.trim().length === 0) {
       if (!options.allowMissingBeatmap) {
@@ -230,15 +256,6 @@ export async function buildRenderContextWithMeta(
     firstNonEmptyString(options.profileOverride) ||
     replay.playerName.trim() ||
     "Player";
-
-  const apiOptions = {
-    clientId: options.settings.osuApi?.clientId ?? null,
-    clientSecret: options.settings.osuApi?.clientSecret ?? null,
-    cacheDir: options.settings.cacheDir,
-    fetchFn: options.fetchFn,
-    signal: options.signal,
-    timeoutMs: options.apiTimeoutMs ?? options.metadataTimeoutMs
-  };
 
   options.onProgress?.("fetching_api", "osu! API profili çekiliyor...");
   const [player, apiScorePp] = await Promise.all([

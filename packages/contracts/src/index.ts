@@ -506,7 +506,12 @@ export const AppSettingsSchema = z.object({
   outputDir: z.string().min(1),
   beatmapMirrors: z
     .array(z.string().url())
-    .default(["https://catboy.best/d", "https://api.nerinyan.moe/d"]),
+    .default([
+      "https://osu.direct/api/d",
+      "https://beatconnect.io/b",
+      "https://catboy.best/d",
+      "https://api.nerinyan.moe/d"
+    ]),
   preferredEncoder: z
     .enum(["h264_nvenc", "libx264", "auto"])
     .default("auto"),

@@ -49,12 +49,17 @@ export interface Md5Index {
   md5ToPath: Record<string, string>;
 }
 
-const DEFAULT_MIRRORS: readonly string[] = [
+export const DEFAULT_BEATMAP_MIRRORS: readonly string[] = [
+  "https://osu.direct/api/d",
+  "https://beatconnect.io/b",
   "https://catboy.best/d",
   "https://api.nerinyan.moe/d"
 ];
 
+const DEFAULT_MIRRORS: readonly string[] = DEFAULT_BEATMAP_MIRRORS;
+
 const DEFAULT_MD5_LOOKUP_TEMPLATES: readonly string[] = [
+  "https://osu.direct/api/v2/md5/{md5}",
   "https://catboy.best/api/v2/md5/{md5}",
   "https://api.nerinyan.moe/search/by-hash/{md5}"
 ];
@@ -606,6 +611,10 @@ async function fetchTextWithFallback(
   }
 }
 
+function isZipBuffer(buf: Buffer): boolean {
+  return buf.byteLength >= 4 && buf[0] === 0x50 && buf[1] === 0x4b;
+}
+
 async function fetchBinaryWithFallback(
   url: string,
   options: BeatmapLocatorOptions,
@@ -643,7 +652,12 @@ async function fetchBinaryWithFallback(
     if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > maxBytes) {
       return null;
     }
-    return Buffer.from(arrayBuffer);
+    const buf = Buffer.from(arrayBuffer);
+    if (!isZipBuffer(buf)) {
+      options.onWarning?.(`Mirror geçersiz arşiv döndürdü (${url}). Sıradaki mirror deneniyor.`);
+      return null;
+    }
+    return buf;
   } catch (err) {
     if (options.signal?.aborted) {
       throw makeAbortError();
@@ -670,7 +684,8 @@ async function fetchBinaryWithFallback(
     if (!info.isFile() || info.size === 0 || info.size > maxBytes) {
       return null;
     }
-    return await readFile(tmpFile);
+    const buf = await readFile(tmpFile);
+    return isZipBuffer(buf) ? buf : null;
   } catch {
     if (options.signal?.aborted) {
       throw makeAbortError();

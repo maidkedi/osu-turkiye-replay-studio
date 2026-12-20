@@ -1,5 +1,6 @@
-import { existsSync } from "node:fs";
-import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { chmod, copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveChromeBinPath } from "@osu-render/render-engine";
@@ -19,6 +20,8 @@ export interface AppRootsOptions {
   appPath?: string;
   execPath?: string;
   resourcesPath?: string;
+  platform?: NodeJS.Platform;
+  dataRootOverride?: string;
 }
 
 export interface AppRoots {
@@ -33,6 +36,7 @@ export interface AppRoots {
   cacheRoot: string;
   outputRoot: string;
   binRoot: string;
+  danserRuntimeDir: string;
   configRoot: string;
   wasmPath: string;
   settingsPath: string;
@@ -55,26 +59,100 @@ export function findProjectRoot(startDir = __dirname): string {
   return path.resolve(__dirname, "..", "..", "..");
 }
 
-function resolveDefaultOsuDirs(workspaceRoot: string): {
+export const DEFAULT_BEATMAP_MIRRORS = [
+  "https://osu.direct/api/d",
+  "https://beatconnect.io/b",
+  "https://catboy.best/d",
+  "https://api.nerinyan.moe/d"
+];
+
+export function readBeatmapDirectoryFromOsuCfg(osuRoot: string): string | null {
+  try {
+    const entries = readdirSync(osuRoot, { withFileTypes: true });
+    const username = os.userInfo().username.toLowerCase();
+    const cfgFiles = entries
+      .filter((e) => e.isFile() && /^osu!\..+\.cfg$/i.test(e.name))
+      .map((e) => e.name)
+      .sort((a, b) => {
+        const aMatch = a.toLowerCase() === `osu!.${username}.cfg` ? 0 : 1;
+        const bMatch = b.toLowerCase() === `osu!.${username}.cfg` ? 0 : 1;
+        return aMatch - bMatch || a.localeCompare(b);
+      });
+
+    for (const fileName of cfgFiles) {
+      const text = readFileSync(path.join(osuRoot, fileName), "utf8");
+      const match = text.match(/^\s*BeatmapDirectory\s*=\s*(.+?)\s*$/im);
+      if (!match || !match[1]) continue;
+      const rawDir = match[1].trim();
+      if (!rawDir) continue;
+      const resolved = path.isAbsolute(rawDir) ? rawDir : path.resolve(osuRoot, rawDir);
+      if (existsSync(resolved)) {
+        return resolved;
+      }
+    }
+  } catch {
+    // Ignore unreadable osu! directory or cfg files.
+  }
+  return null;
+}
+
+export function resolveDefaultOsuDirs(
+  workspaceRoot: string,
+  platform: NodeJS.Platform = process.platform,
+  extraCandidates?: readonly string[]
+): {
   source: "local_install" | "workspace_fallback";
   songsDir: string;
   skinsDir: string;
   replaysDir: string;
 } {
-  if (process.platform === "win32" && process.env.LOCALAPPDATA) {
-    const localOsu = path.join(process.env.LOCALAPPDATA, "osu!");
-    const songs = path.join(localOsu, "Songs");
+  const candidates: string[] = [];
+  if (extraCandidates && extraCandidates.length > 0) {
+    candidates.push(...extraCandidates);
+  } else if (platform === "win32") {
+    if (process.env.LOCALAPPDATA) {
+      candidates.push(path.join(process.env.LOCALAPPDATA, "osu!"));
+    }
+    const home = os.homedir();
+    candidates.push(
+      path.join(home, "AppData", "Local", "osu!"),
+      "C:\\osu!",
+      "D:\\osu!",
+      "E:\\osu!",
+      "C:\\Games\\osu!",
+      "D:\\Games\\osu!",
+      path.join(home, "osu!")
+    );
+  } else if (platform === "linux") {
+    const home = os.homedir();
+    candidates.push(
+      path.join(home, ".local", "share", "osu-wine", "osu!"),
+      path.join(home, "Games", "osu", "drive_c", "osu!"),
+      path.join(home, ".wine", "drive_c", "osu!")
+    );
+  }
+
+  const seen = new Set<string>();
+  for (const localOsu of candidates) {
+    const normalized = localOsu.toLowerCase();
+    if (seen.has(normalized) || !existsSync(localOsu)) continue;
+    seen.add(normalized);
+
+    const cfgSongs = readBeatmapDirectoryFromOsuCfg(localOsu);
+    const defaultSongs = path.join(localOsu, "Songs");
+    const songs = cfgSongs ?? (existsSync(defaultSongs) ? defaultSongs : null);
+    if (!songs) continue;
+
     const skins = path.join(localOsu, "Skins");
     const replays = path.join(localOsu, "Replays");
-    if (existsSync(songs)) {
-      return {
-        source: "local_install",
-        songsDir: songs,
-        skinsDir: existsSync(skins) ? skins : path.join(workspaceRoot, "osu", "Skins"),
-        replaysDir: existsSync(replays) ? replays : path.join(workspaceRoot, "osu", "Replays")
-      };
-    }
+    return {
+      source: "local_install",
+      songsDir: songs,
+      skinsDir: existsSync(skins) ? skins : path.join(workspaceRoot, "osu", "Skins"),
+      replaysDir: existsSync(replays) ? replays : path.join(workspaceRoot, "osu", "Replays")
+    };
   }
+
   return {
     source: "workspace_fallback",
     songsDir: path.join(workspaceRoot, "osu", "Songs"),
@@ -85,6 +163,7 @@ function resolveDefaultOsuDirs(workspaceRoot: string): {
 
 export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
   const isPackaged = Boolean(options.isPackaged);
+  const platform = options.platform ?? process.platform;
 
   if (isPackaged) {
     const exeDir = path.dirname(options.execPath ?? process.execPath);
@@ -93,9 +172,22 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
       (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath ??
       path.join(exeDir, "resources");
     const runtimeRoot = path.join(resourcesPath, "runtime");
-    const dataRoot = path.join(exeDir, "data");
+    const envDataDir = process.env.OSU_STUDIO_DATA_DIR?.trim();
+    const dataRoot = options.dataRootOverride?.trim()
+      ? path.resolve(options.dataRootOverride.trim())
+      : envDataDir
+        ? path.resolve(envDataDir)
+        : platform === "linux"
+          ? path.join(
+              process.env.XDG_DATA_HOME?.trim() || path.join(os.homedir(), ".local", "share"),
+              "OsuTurkiyeReplayStudio"
+            )
+          : path.join(exeDir, "data");
     const assetsRoot = path.join(dataRoot, "assets");
     const workspaceRoot = path.join(dataRoot, "workspace");
+    const binRoot = path.join(runtimeRoot, "bin");
+    const danserRuntimeDir =
+      platform === "linux" ? path.join(workspaceRoot, "danser-runtime") : path.join(binRoot, "danser");
     const desktopRoot = options.appPath ?? path.join(resourcesPath, "app.asar");
     const wasmPath = path.join(runtimeRoot, "rosu-pp-202607", "rosu_pp_202607.wasm");
 
@@ -110,7 +202,8 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
       workspaceRoot,
       cacheRoot: path.join(workspaceRoot, "cache"),
       outputRoot: path.join(workspaceRoot, "output"),
-      binRoot: path.join(runtimeRoot, "bin"),
+      binRoot,
+      danserRuntimeDir,
       configRoot: path.join(runtimeRoot, "config"),
       wasmPath,
       settingsPath: path.join(workspaceRoot, "app-settings.json"),
@@ -122,6 +215,7 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
   const desktopRoot = options.appPath ?? path.join(projectRoot, "apps", "desktop");
   const assetsRoot = path.join(projectRoot, "assets");
   const workspaceRoot = path.join(projectRoot, "workspace");
+  const binRoot = path.join(projectRoot, "bin");
   const wasmPath = path.join(
     projectRoot,
     "packages",
@@ -142,7 +236,8 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
     workspaceRoot,
     cacheRoot: path.join(workspaceRoot, "cache"),
     outputRoot: path.join(workspaceRoot, "output"),
-    binRoot: path.join(projectRoot, "bin"),
+    binRoot,
+    danserRuntimeDir: path.join(binRoot, "danser"),
     configRoot: path.join(projectRoot, "config"),
     wasmPath,
     settingsPath: path.join(workspaceRoot, "app-settings.json"),
@@ -165,6 +260,58 @@ async function copyMissingFilesRecursive(sourceDir: string, targetDir: string): 
   }
 }
 
+async function syncWritableDanserRuntime(sourceDir: string, targetDir: string): Promise<void> {
+  if (!existsSync(sourceDir)) return;
+  await mkdir(targetDir, { recursive: true });
+  const settingsDir = path.join(targetDir, "settings");
+  const sourceBin = path.join(sourceDir, "danser-cli");
+  const stampPath = path.join(targetDir, ".bundle-stamp");
+
+  let expectedStamp = "";
+  if (existsSync(sourceBin)) {
+    const info = await stat(sourceBin);
+    expectedStamp = `${info.size}:${Math.trunc(info.mtimeMs)}`;
+  }
+
+  let currentStamp = "";
+  try {
+    currentStamp = (await readFile(stampPath, "utf8")).trim();
+  } catch {
+    currentStamp = "";
+  }
+
+  const targetBin = path.join(targetDir, "danser-cli");
+  const needsCopy = !existsSync(targetBin) || (expectedStamp.length > 0 && currentStamp !== expectedStamp);
+
+  if (needsCopy) {
+    const copyRecursive = async (src: string, dst: string, isRoot: boolean): Promise<void> => {
+      await mkdir(dst, { recursive: true });
+      const entries = await readdir(src, { withFileTypes: true });
+      for (const entry of entries) {
+        if (isRoot && entry.name === "settings" && existsSync(settingsDir)) {
+          continue;
+        }
+        const srcPath = path.join(src, entry.name);
+        const dstPath = path.join(dst, entry.name);
+        if (entry.isDirectory()) {
+          await copyRecursive(srcPath, dstPath, false);
+        } else if (entry.isFile()) {
+          await copyFile(srcPath, dstPath);
+        }
+      }
+    };
+    await copyRecursive(sourceDir, targetDir, true);
+    if (existsSync(targetBin)) {
+      await chmod(targetBin, 0o755).catch(() => {});
+    }
+    if (expectedStamp.length > 0) {
+      await writeFile(stampPath, expectedStamp, "utf8").catch(() => {});
+    }
+  }
+
+  await mkdir(settingsDir, { recursive: true });
+}
+
 export async function ensureAppRuntimeLayout(roots: AppRoots): Promise<void> {
   if (!process.env.OSU_PP_WASM_PATH && existsSync(roots.wasmPath)) {
     process.env.OSU_PP_WASM_PATH = roots.wasmPath;
@@ -179,6 +326,9 @@ export async function ensureAppRuntimeLayout(roots: AppRoots): Promise<void> {
     await mkdir(path.join(roots.workspaceRoot, "osu", "Songs"), { recursive: true });
     await mkdir(path.join(roots.workspaceRoot, "osu", "Skins"), { recursive: true });
     await mkdir(path.join(roots.workspaceRoot, "osu", "Replays"), { recursive: true });
+    if (process.platform === "linux") {
+      await syncWritableDanserRuntime(path.join(roots.binRoot, "danser"), roots.danserRuntimeDir);
+    }
   }
 }
 
@@ -374,41 +524,121 @@ export function resolveAppAssetUrl(rawUrl: string, roots: AppRoots): string | nu
   return resolved;
 }
 
-export function buildDefaultSettings(roots: AppRoots): AppSettings {
-  const isWin = process.platform === "win32";
-  const osuDirs = resolveDefaultOsuDirs(roots.workspaceRoot);
+export function buildDefaultSettings(
+  roots: AppRoots,
+  platform: NodeJS.Platform = process.platform
+): AppSettings {
+  const isWin = platform === "win32";
+  const osuDirs = resolveDefaultOsuDirs(roots.workspaceRoot, platform);
   return AppSettingsSchema.parse({
     osuSongsDir: osuDirs.songsDir,
     osuSkinsDir: osuDirs.skinsDir,
     osuReplaysDir: osuDirs.replaysDir,
-    danserBinPath: path.join(roots.binRoot, "danser", isWin ? "danser-cli.exe" : "danser-cli"),
+    danserBinPath: path.join(roots.danserRuntimeDir, isWin ? "danser-cli.exe" : "danser-cli"),
     ffmpegBinPath: path.join(roots.binRoot, "ffmpeg", isWin ? "ffmpeg.exe" : "ffmpeg"),
     ffprobeBinPath: path.join(roots.binRoot, "ffmpeg", isWin ? "ffprobe.exe" : "ffprobe"),
     renderConfigPath: path.join(roots.configRoot, "Render.json"),
     cacheDir: roots.cacheRoot,
     outputDir: roots.outputRoot,
-    beatmapMirrors: ["https://catboy.best/d", "https://api.nerinyan.moe/d"],
+    beatmapMirrors: [...DEFAULT_BEATMAP_MIRRORS],
     preferredEncoder: isWin ? "h264_nvenc" : "libx264",
     osuApi: { clientId: null, clientSecret: null }
   });
 }
 
-export async function loadSettings(roots: AppRoots): Promise<AppSettings> {
+function isDirEmpty(dirPath: string): boolean {
+  try {
+    return readdirSync(dirPath).length === 0;
+  } catch {
+    return true;
+  }
+}
+
+export async function loadSettings(
+  roots: AppRoots,
+  options?: { extraOsuCandidates?: readonly string[] }
+): Promise<AppSettings> {
   try {
     const raw = await readFile(roots.settingsPath, "utf8");
     const parsed = AppSettingsSchema.parse(JSON.parse(raw));
+    let dirty = false;
+    let next: AppSettings = parsed;
+
+    // Auto-upgrade legacy empty workspace fallback osu! paths when a real osu! install exists.
+    const fallbackSongs = path.join(roots.workspaceRoot, "osu", "Songs");
+    const fallbackSkins = path.join(roots.workspaceRoot, "osu", "Skins");
+    const fallbackReplays = path.join(roots.workspaceRoot, "osu", "Replays");
+    const songsIsFallbackOrMissing =
+      !existsSync(next.osuSongsDir) ||
+      (path.resolve(next.osuSongsDir).toLowerCase() === path.resolve(fallbackSongs).toLowerCase() &&
+        isDirEmpty(next.osuSongsDir));
+
+    if (songsIsFallbackOrMissing) {
+      const detected = resolveDefaultOsuDirs(
+        roots.workspaceRoot,
+        process.platform,
+        options?.extraOsuCandidates
+      );
+      if (detected.source === "local_install") {
+        next = {
+          ...next,
+          osuSongsDir: detected.songsDir,
+          osuSkinsDir:
+            !existsSync(next.osuSkinsDir) ||
+            path.resolve(next.osuSkinsDir).toLowerCase() === path.resolve(fallbackSkins).toLowerCase()
+              ? detected.skinsDir
+              : next.osuSkinsDir,
+          osuReplaysDir:
+            !existsSync(next.osuReplaysDir) ||
+            path.resolve(next.osuReplaysDir).toLowerCase() === path.resolve(fallbackReplays).toLowerCase()
+              ? detected.replaysDir
+              : next.osuReplaysDir
+        };
+        dirty = true;
+      }
+    }
+
+    // Auto-upgrade legacy mirror lists lacking osu.direct / beatconnect.io.
+    const legacySet = new Set(["https://catboy.best/d", "https://api.nerinyan.moe/d"]);
+    const onlyLegacyMirrors =
+      next.beatmapMirrors.length > 0 &&
+      next.beatmapMirrors.every((m) => legacySet.has(m.replace(/\/+$/, "").toLowerCase()));
+    if (onlyLegacyMirrors) {
+      const missingModern = DEFAULT_BEATMAP_MIRRORS.slice(0, 2).filter(
+        (m) => !next.beatmapMirrors.some((cur) => cur.replace(/\/+$/, "").toLowerCase() === m)
+      );
+      if (missingModern.length > 0) {
+        next = {
+          ...next,
+          beatmapMirrors: [...missingModern, ...next.beatmapMirrors]
+        };
+        dirty = true;
+      }
+    }
+
     if (roots.isPackaged) {
       const defaults = buildDefaultSettings(roots);
-      const patched: AppSettings = {
-        ...parsed,
-        danserBinPath: existsSync(parsed.danserBinPath) ? parsed.danserBinPath : defaults.danserBinPath,
-        ffmpegBinPath: existsSync(parsed.ffmpegBinPath) ? parsed.ffmpegBinPath : defaults.ffmpegBinPath,
-        ffprobeBinPath: existsSync(parsed.ffprobeBinPath) ? parsed.ffprobeBinPath : defaults.ffprobeBinPath,
-        renderConfigPath: existsSync(parsed.renderConfigPath) ? parsed.renderConfigPath : defaults.renderConfigPath
+      const isReadOnlyLinuxDanser =
+        process.platform === "linux" &&
+        (next.danserBinPath.startsWith("/tmp/.mount_") ||
+          isPathInside(next.danserBinPath, path.join(roots.binRoot, "danser")));
+      next = {
+        ...next,
+        danserBinPath:
+          !isReadOnlyLinuxDanser && existsSync(next.danserBinPath)
+            ? next.danserBinPath
+            : defaults.danserBinPath,
+        ffmpegBinPath: existsSync(next.ffmpegBinPath) ? next.ffmpegBinPath : defaults.ffmpegBinPath,
+        ffprobeBinPath: existsSync(next.ffprobeBinPath) ? next.ffprobeBinPath : defaults.ffprobeBinPath,
+        renderConfigPath: existsSync(next.renderConfigPath) ? next.renderConfigPath : defaults.renderConfigPath
       };
-      return patched;
     }
-    return parsed;
+
+    if (dirty) {
+      await mkdir(path.dirname(roots.settingsPath), { recursive: true });
+      await writeFile(roots.settingsPath, JSON.stringify(next, null, 2), "utf8").catch(() => {});
+    }
+    return next;
   } catch {
     const defaults = buildDefaultSettings(roots);
     await mkdir(path.dirname(roots.settingsPath), { recursive: true });

@@ -177,6 +177,9 @@ function createMainWindow(roots: AppRoots): BrowserWindow {
         const settings = await loadSettings(roots);
         const runtimeChecks = {
           isPackaged: roots.isPackaged,
+          platform: process.platform,
+          dataRoot: roots.dataRoot,
+          danserRuntimeDir: roots.danserRuntimeDir,
           cwd: process.cwd(),
           danserBinPath: settings.danserBinPath,
           danserExists: await fileExists(settings.danserBinPath),

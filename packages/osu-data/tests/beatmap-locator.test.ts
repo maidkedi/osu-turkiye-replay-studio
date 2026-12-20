@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildRenderContextWithMeta,
   clearOsuDbCache,
+  DEFAULT_BEATMAP_MIRRORS,
   downloadBeatmapByMd5FromMirror,
   findBeatmapByMd5Local,
   parseOsuDbBuffer,
@@ -342,5 +343,48 @@ describe("osu!.db reader and resilient beatmap locator", () => {
     expect(Date.now() - started).toBeLessThan(3_000);
     expect(player.username).toBe("TimeoutUser");
     expect(player.userId).toBeNull();
+  });
+
+  it("includes osu.direct & beatconnect.io by default and rejects non-ZIP HTTP 200 responses", async () => {
+    expect(DEFAULT_BEATMAP_MIRRORS).toContain("https://osu.direct/api/d");
+    expect(DEFAULT_BEATMAP_MIRRORS).toContain("https://beatconnect.io/b");
+
+    const tmp = await makeTempDir();
+    const songsDir = path.join(tmp, "Songs");
+    await fs.mkdir(songsDir, { recursive: true });
+
+    const osuContent = "[General]\nMode: 0\n[Metadata]\nTitle:ZipGuard\n";
+    const targetMd5 = crypto.createHash("md5").update(osuContent).digest("hex");
+    const zip = new AdmZip();
+    zip.addFile("guard.osu", Buffer.from(osuContent, "utf8"));
+    const oszBytes = zip.toBuffer();
+
+    const warnings: string[] = [];
+    const mockFetch = vi.fn(async (url: string | URL | Request) => {
+      const s = String(url);
+      if (s.includes("osu.direct/api/v2/md5/")) {
+        return new Response(JSON.stringify({ beatmapset_id: 2549131 }), { status: 200 });
+      }
+      if (s.includes("osu.direct/api/d/2549131")) {
+        // Fake HTML error page with status 200 must be skipped safely.
+        return new Response("<html>403 Forbidden</html>", { status: 200 });
+      }
+      return new Response(oszBytes, {
+        status: 200,
+        headers: { "content-length": String(oszBytes.byteLength) }
+      });
+    });
+
+    const found = await downloadBeatmapByMd5FromMirror(targetMd5, {
+      osuSongsDir: songsDir,
+      cacheDir: path.join(tmp, "cache"),
+      mirrors: ["https://osu.direct/api/d", "https://beatconnect.io/b"],
+      fetchFn: mockFetch as unknown as typeof fetch,
+      onWarning: (w) => warnings.push(w)
+    });
+
+    expect(found).not.toBeNull();
+    expect(found!.endsWith("guard.osu")).toBe(true);
+    expect(warnings.some((w) => w.includes("geçersiz arşiv"))).toBe(true);
   });
 });
