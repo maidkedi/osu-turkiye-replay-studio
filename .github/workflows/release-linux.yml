@@ -144,12 +144,13 @@ jobs:
           test -f /tmp/appimg-check/squashfs-root/run.sh
           rm -rf /tmp/appimg-check
 
-          TAR_LIST="$(tar -tzf "$TARGZ")"
-          echo "$TAR_LIST" | grep -q '/run\.sh$'
-          echo "$TAR_LIST" | grep -q '/OsuReplayStudio$'
-          echo "$TAR_LIST" | grep -q '/resources/runtime/bin/danser/danser-cli$'
-          echo "$TAR_LIST" | grep -q '/resources/runtime/bin/ffmpeg/ffmpeg$'
-          echo "$TAR_LIST" | grep -q '/resources/runtime/rosu-pp-202607/rosu_pp_202607\.wasm$'
+          tar -tzf "$TARGZ" > /tmp/tar-list.txt
+          grep -q '/run\.sh$' /tmp/tar-list.txt
+          grep -q '/OsuReplayStudio$' /tmp/tar-list.txt
+          grep -q '/resources/runtime/bin/danser/danser-cli$' /tmp/tar-list.txt
+          grep -q '/resources/runtime/bin/ffmpeg/ffmpeg$' /tmp/tar-list.txt
+          grep -q '/resources/runtime/rosu-pp-202607/rosu_pp_202607\.wasm$' /tmp/tar-list.txt
+          rm -f /tmp/tar-list.txt
           echo "ARCHIVE_CHECKS_OK"
 
       - name: Upload Linux artifacts to GitHub Release
