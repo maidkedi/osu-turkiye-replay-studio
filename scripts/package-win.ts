@@ -16,11 +16,16 @@ function runCommand(
   args: string[],
   opts?: { cwd?: string; env?: NodeJS.ProcessEnv; allowFail?: boolean; shell?: boolean }
 ): number {
-  const result = spawnSync(cmd, args, {
+  const useShell = opts?.shell ?? (process.platform === "win32");
+  // With shell: true, Node joins cmd and args into one command line without quoting, so a path
+  // with a space (e.g. C:\Users\First Last\...) is split by cmd.exe. Quote such values ourselves.
+  const quoteForShell = (value: string): string =>
+    useShell && /\s/.test(value) && !/^".*"$/.test(value) ? `"${value}"` : value;
+  const result = spawnSync(quoteForShell(cmd), args.map(quoteForShell), {
     cwd: opts?.cwd ?? repoRoot,
     env: opts?.env ?? process.env,
     stdio: "inherit",
-    shell: opts?.shell ?? (process.platform === "win32")
+    shell: useShell
   });
 
   if (result.error) {
