@@ -1,27 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import {
   AlertTriangle,
-  Award,
-  CheckCircle2,
-  Clock,
-  Disc,
   Download,
   FileAudio,
   Film,
   Image as ImageIcon,
+  Info,
   Layers,
   Loader2,
-  MessageSquare,
   Minus,
-  Music2,
   Palette,
   Play,
   Plus,
   RefreshCw,
   Search,
   Sliders,
-  Sparkles,
-  User,
   X
 } from "lucide-react";
 import type { OsuGrade, PlayerCardOptions, PpRulesetMode, RenderContext, Template } from "@osu-render/contracts";
@@ -114,20 +107,20 @@ function TimingStepper({
   };
 
   return (
-    <div className={disabled ? "opacity-50" : undefined}>
+    <div className={disabled ? "opacity-45" : undefined}>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <label className="text-[11px] font-medium text-slate-300">{label}</label>
-        {hint && <span className="text-[10px] text-slate-500">{hint}</span>}
+        <label className="text-[11px] font-medium text-[#A6A199]">{label}</label>
+        {hint && <span className="font-mono text-[10px] text-[#6F6B64]">{hint}</span>}
       </div>
-      <div className="flex items-center rounded-lg border border-[#1F2937] bg-[#0B0E14] overflow-hidden">
+      <div className="flex items-center overflow-hidden rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619]">
         <button
           type="button"
           disabled={disabled}
           onClick={() => applyValue(value - step)}
           aria-label={`${label} azalt`}
-          className="flex h-8 w-8 shrink-0 items-center justify-center border-r border-[#1F2937] text-slate-400 transition-colors hover:bg-[#161D2B] hover:text-white disabled:pointer-events-none"
+          className="flex h-8 w-8 shrink-0 items-center justify-center border-r border-[rgba(233,228,218,0.08)] text-[#A6A199] transition-colors duration-150 hover:bg-[#23292E] hover:text-[#E9E4DA] disabled:pointer-events-none"
         >
-          <Minus className="h-3.5 w-3.5" />
+          <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
         </button>
         <input
           type="number"
@@ -142,17 +135,17 @@ function TimingStepper({
               applyValue(parsed);
             }
           }}
-          className="h-8 w-full bg-transparent px-2 text-center font-mono text-xs text-slate-100 tabular-nums focus:outline-none"
+          className="h-8 w-full bg-transparent px-2 text-center font-mono text-xs tabular-nums text-[#E9E4DA] focus:outline-none"
         />
-        <span className="pr-2 font-mono text-[10px] text-slate-500 select-none">sn</span>
+        <span className="select-none pr-2 font-mono text-[10px] text-[#6F6B64]">sn</span>
         <button
           type="button"
           disabled={disabled}
           onClick={() => applyValue(value + step)}
           aria-label={`${label} artır`}
-          className="flex h-8 w-8 shrink-0 items-center justify-center border-l border-[#1F2937] text-slate-400 transition-colors hover:bg-[#161D2B] hover:text-white disabled:pointer-events-none"
+          className="flex h-8 w-8 shrink-0 items-center justify-center border-l border-[rgba(233,228,218,0.08)] text-[#A6A199] transition-colors duration-150 hover:bg-[#23292E] hover:text-[#E9E4DA] disabled:pointer-events-none"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
         </button>
       </div>
     </div>
@@ -744,33 +737,26 @@ export function DashboardView({
   ]);
 
   return (
-    <div className="relative flex flex-col gap-4 p-5 lg:p-6 pb-8 text-slate-100">
+    <div className="relative flex min-h-full flex-col bg-[#141619] text-[#E9E4DA]">
       {/* Toast Notifications */}
       {toasts.length > 0 && (
-        <div className="fixed right-5 bottom-5 z-50 flex w-[380px] max-w-[calc(100vw-2.5rem)] flex-col gap-2">
+        <div className="fixed right-5 bottom-5 z-50 flex w-[360px] max-w-[calc(100vw-2.5rem)] flex-col gap-2">
           {toasts.map((toast) => (
             <div
               key={toast.id}
-              className={[
-                "flex items-start gap-2.5 rounded-xl border px-3.5 py-3 shadow-2xl backdrop-blur",
-                toast.kind === "success"
-                  ? "border-emerald-500/40 bg-[#0D1A18]/95 text-emerald-100"
-                  : toast.kind === "error"
-                    ? "border-rose-500/40 bg-[#1F0F16]/95 text-rose-100"
-                    : "border-sky-500/40 bg-[#0F1724]/95 text-sky-100"
-              ].join(" ")}
+              className="flex items-start gap-2.5 rounded-xl border border-[rgba(233,228,218,0.12)] bg-[#1B1F23] px-3.5 py-3 shadow-2xl"
             >
               {toast.kind === "success" ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#4CC38A]" />
               ) : toast.kind === "error" ? (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#E5484D]" />
               ) : (
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A6A199]" strokeWidth={1.5} />
               )}
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold">{toast.title}</div>
+                <div className="text-xs font-medium text-[#E9E4DA]">{toast.title}</div>
                 {toast.detail && (
-                  <div className="mt-0.5 break-all text-[11px] opacity-80">{toast.detail}</div>
+                  <div className="mt-0.5 break-all font-mono text-[11px] text-[#A6A199]">{toast.detail}</div>
                 )}
                 {toast.actionLabel && toast.onAction && (
                   <button
@@ -779,7 +765,7 @@ export function DashboardView({
                       toast.onAction?.();
                       dismissToast(toast.id);
                     }}
-                    className="mt-2 inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-medium text-white hover:bg-white/20"
+                    className="studio-btn-secondary mt-2 h-7 px-2.5 text-[11px]"
                   >
                     {toast.actionLabel}
                   </button>
@@ -788,207 +774,271 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => dismissToast(toast.id)}
-                className="text-slate-400 hover:text-white"
+                className="text-[#6F6B64] hover:text-[#E9E4DA]"
                 aria-label="Bildirimi kapat"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>
             </div>
           ))}
         </div>
       )}
 
-      {/* Top Row: 3 Dropzones */}
-      <section className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <DropZoneCard
-          title="Replay Dosyası"
-          extensionLabel=".osr"
-          required
-          filePath={replayPath}
-          acceptExtensions={[".osr"]}
-          dialogTitle="osu! Replay (.osr) Seç"
-          dialogFilters={[{ name: "osu! Replay", extensions: ["osr"] }]}
-          icon={<Disc className="h-4 w-4" />}
-          placeholder=".osr dosyasını sürükleyin veya seçin"
-          busy={resolvingReplay}
-          onSelect={handleSelectReplay}
-          onClear={() => {
-            setReplayPath(null);
-            setExtractedOsuPath(null);
-            setResolveWarnings([]);
-          }}
-          footer={
-            <div className="flex items-center justify-between gap-2 text-[11px]">
-              {resolvingReplay ? (
-                <>
-                  <span className="inline-flex min-w-0 items-center gap-1.5 text-[#FF66AA]">
-                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                    <span className="truncate">{resolveStageMessage}</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCancelResolve}
-                    className="shrink-0 rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300 transition-colors hover:bg-rose-500/20"
-                  >
-                    İptal Et
-                  </button>
-                </>
-              ) : replayPath ? (
-                <span className="inline-flex items-center gap-1.5 text-emerald-400">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Veriler form alanlarına aktarıldı
-                </span>
-              ) : (
-                <span className="text-slate-500">
-                  Önizleme için örnek skor yüklü — .osr bırakınca otomatik dolar
-                </span>
-              )}
+      {/* Top Action Bar */}
+      <header className="sticky top-0 z-20 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[rgba(233,228,218,0.08)] bg-[#141619]/95 px-6 py-2.5 backdrop-blur-sm">
+        <div className="flex min-w-0 items-center gap-4">
+          <h1 className="text-[15px] font-semibold text-[#E9E4DA]">Tekli render</h1>
+          <div className="hidden items-center gap-2 font-mono text-[11px] tabular-nums text-[#A6A199] sm:flex">
+            <span className="text-[#E9E4DA]">{Math.round(context.score.pp)}pp</span>
+            <span className="text-[#6F6B64]">·</span>
+            <span>{context.beatmap.starRating.toFixed(2)}★</span>
+            <span className="text-[#6F6B64]">·</span>
+            <span>{context.score.accuracy.toFixed(2)}%</span>
+            <span className="text-[#6F6B64]">·</span>
+            <span>{context.score.mods.length > 0 ? context.score.mods.join("") : "NM"}</span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDanserModalOpen(true)}
+            className="studio-btn-secondary h-8 px-3 text-xs"
+          >
+            <Sliders className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
+            <span>Danser</span>
+            {countOverrideLeaves(danserOverrides) > 0 && (
+              <span className="font-mono text-[11px] tabular-nums text-[#E9E4DA]">
+                {countOverrideLeaves(danserOverrides)}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleExportHudPng()}
+            disabled={exportingHud || !hudTemplate}
+            className="studio-btn-secondary h-8 px-3 text-xs"
+          >
+            {exportingHud ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Layers className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
+            )}
+            HUD PNG
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleExportThumbnail()}
+            disabled={exportingThumb || !thumbnailTemplate}
+            className="studio-btn-secondary h-8 px-3 text-xs"
+          >
+            {exportingThumb ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ImageIcon className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
+            )}
+            Thumbnail
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleEnqueueFullRender()}
+            disabled={!replayPath || enqueuingJob || resolvingReplay}
+            title={
+              replayPath
+                ? "Danser Pass 1 + HUD/Thumbnail + FFmpeg Pass 2 kuyruğa eklenir"
+                : "Tam video renderı için önce bir .osr replay seçin"
+            }
+            className="studio-btn-primary h-8 px-4 text-xs"
+          >
+            {enqueuingJob ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : replayPath ? (
+              <Play className="h-3.5 w-3.5 fill-current" />
+            ) : (
+              <Film className="h-3.5 w-3.5" strokeWidth={1.5} />
+            )}
+            Render başlat
+          </button>
+        </div>
+      </header>
+
+      {/* Split Broadcast Desk */}
+      <div className="grid flex-1 grid-cols-1 xl:grid-cols-12">
+        {/* Left column: quiet stacked input sections separated by hairlines */}
+        <div className="flex flex-col divide-y divide-[rgba(233,228,218,0.08)] xl:col-span-5 xl:border-r xl:border-[rgba(233,228,218,0.08)]">
+          {/* 1. Source files */}
+          <section className="space-y-3 p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[13px] font-medium text-[#E9E4DA]">Kaynak dosyalar</h2>
               {replayPath && !resolvingReplay && (
                 <button
                   type="button"
                   onClick={() => void runResolveReplay(replayPath, oszPath, activeSkinPath)}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 hover:text-[#FF66AA]"
+                  className="studio-btn-ghost h-6 px-2 text-[11px]"
                 >
-                  <RefreshCw className="h-3 w-3" />
-                  Yeniden Oku
+                  <RefreshCw className="h-3 w-3" strokeWidth={1.5} />
+                  Yeniden oku
                 </button>
               )}
             </div>
-          }
-        />
 
-        <DropZoneCard
-          title="Skin Paketi"
-          extensionLabel=".osk"
-          filePath={oskFilePath}
-          acceptExtensions={[".osk", ".zip"]}
-          dialogTitle="osu! Skin (.osk) Seç"
-          dialogFilters={[{ name: "osu! Skin Paketi", extensions: ["osk", "zip"] }]}
-          icon={<Palette className="h-4 w-4" />}
-          placeholder=".osk sürükleyin veya alttan kurulu skin seçin"
-          onSelect={(path) => {
-            setOskFilePath(path);
-            setSelectedSkinName("");
-          }}
-          onClear={() => setOskFilePath(null)}
-          footer={
-            <div className="flex items-center gap-2">
-              <select
-                value={selectedSkinName}
-                onChange={(e) => {
-                  setSelectedSkinName(e.target.value);
-                  if (e.target.value) setOskFilePath(null);
+            <div className="space-y-2.5">
+              <DropZoneCard
+                title="Replay"
+                extensionLabel=".osr"
+                required
+                filePath={replayPath}
+                acceptExtensions={[".osr"]}
+                dialogTitle="osu! Replay (.osr) Seç"
+                dialogFilters={[{ name: "osu! Replay", extensions: ["osr"] }]}
+                icon={<Film className="h-4 w-4" strokeWidth={1.5} />}
+                placeholder=".osr sürükleyin veya seçin"
+                busy={resolvingReplay}
+                onSelect={handleSelectReplay}
+                onClear={() => {
+                  setReplayPath(null);
+                  setExtractedOsuPath(null);
+                  setResolveWarnings([]);
                 }}
-                aria-label="Mevcut Skin Seç"
-                className="h-7 flex-1 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2 text-xs text-slate-200 focus:border-[#FF66AA] focus:outline-none"
-              >
-                <option value="">
-                  {oskFilePath ? "Özel .osk aktif" : "Varsayılan (Render.json skini)"}
-                </option>
-                {availableSkins.map((skin) => (
-                  <option key={skin} value={skin}>
-                    {skin}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => void loadSkins()}
-                disabled={loadingSkins}
-                title="Skin listesini yenile"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#1F2937] bg-[#0B0E14] text-slate-400 transition-colors hover:border-[#374151] hover:text-white disabled:opacity-50"
-              >
-                <RefreshCw className={loadingSkins ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
-              </button>
-            </div>
-          }
-        />
+                footer={
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    {resolvingReplay ? (
+                      <>
+                        <span className="inline-flex min-w-0 items-center gap-1.5 text-[#E9E4DA]">
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#E41B42]" />
+                          <span className="truncate">{resolveStageMessage}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCancelResolve}
+                          className="shrink-0 text-[#E5484D] hover:underline"
+                        >
+                          İptal
+                        </button>
+                      </>
+                    ) : replayPath ? (
+                      <span className="inline-flex items-center gap-1.5 text-[#4CC38A]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#4CC38A]" />
+                        Veriler aktarıldı
+                      </span>
+                    ) : (
+                      <span className="text-[#6F6B64]">
+                        Önizleme için örnek skor yüklü
+                      </span>
+                    )}
+                  </div>
+                }
+              />
 
-        <DropZoneCard
-          title="Beatmap Paketi"
-          extensionLabel=".osz"
-          filePath={oszPath}
-          acceptExtensions={[".osz"]}
-          dialogTitle="osu! Beatmap (.osz) Seç"
-          dialogFilters={[{ name: "osu! Beatmap Paketi", extensions: ["osz"] }]}
-          icon={<FileAudio className="h-4 w-4" />}
-          placeholder="Songs klasöründe yoksa .osz sürükleyin"
-          busy={resolvingReplay}
-          onSelect={handleSelectOsz}
-          onClear={() => {
-            setOszPath(null);
-            setExtractedOsuPath(null);
-          }}
-          footer={
-            <div className="flex items-center justify-between text-[11px] text-slate-500">
-              <span className="truncate">
-                {extractedOsuPath
-                  ? `Eşleşen .osu hazır`
-                  : "Opsiyonel — Songs veya mirror üzerinden otomatik aranır"}
+              <DropZoneCard
+                title="Skin"
+                extensionLabel=".osk"
+                filePath={oskFilePath}
+                acceptExtensions={[".osk", ".zip"]}
+                dialogTitle="osu! Skin (.osk) Seç"
+                dialogFilters={[{ name: "osu! Skin Paketi", extensions: ["osk", "zip"] }]}
+                icon={<Palette className="h-4 w-4" strokeWidth={1.5} />}
+                placeholder=".osk bırakın veya kurulu skin seçin"
+                onSelect={(p) => {
+                  setOskFilePath(p);
+                  setSelectedSkinName("");
+                }}
+                onClear={() => setOskFilePath(null)}
+                footer={
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={selectedSkinName}
+                      onChange={(e) => {
+                        setSelectedSkinName(e.target.value);
+                        if (e.target.value) setOskFilePath(null);
+                      }}
+                      aria-label="Mevcut skin seç"
+                      className="studio-select h-7 flex-1"
+                    >
+                      <option value="">
+                        {oskFilePath ? "Özel .osk aktif" : "Varsayılan (Render.json skini)"}
+                      </option>
+                      {availableSkins.map((skin) => (
+                        <option key={skin} value={skin}>
+                          {skin}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => void loadSkins()}
+                      disabled={loadingSkins}
+                      title="Skin listesini yenile"
+                      className="studio-btn-secondary h-7 w-7 shrink-0 p-0"
+                    >
+                      <RefreshCw className={loadingSkins ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} strokeWidth={1.5} />
+                    </button>
+                  </div>
+                }
+              />
+
+              <DropZoneCard
+                title="Beatmap"
+                extensionLabel=".osz"
+                filePath={oszPath}
+                acceptExtensions={[".osz"]}
+                dialogTitle="osu! Beatmap (.osz) Seç"
+                dialogFilters={[{ name: "osu! Beatmap Paketi", extensions: ["osz"] }]}
+                icon={<FileAudio className="h-4 w-4" strokeWidth={1.5} />}
+                placeholder="Bulunamazsa .osz bırakın"
+                busy={resolvingReplay}
+                onSelect={handleSelectOsz}
+                onClear={() => {
+                  setOszPath(null);
+                  setExtractedOsuPath(null);
+                }}
+                footer={
+                  <span className="text-[11px] text-[#6F6B64]">
+                    {extractedOsuPath
+                      ? "Eşleşen .osu hazır"
+                      : "Opsiyonel · Songs ve mirror'lardan otomatik aranır"}
+                  </span>
+                }
+              />
+            </div>
+
+            {resolveWarnings.length > 0 && (
+              <div className="flex items-start gap-2.5 rounded-lg border border-[#E5A93B]/30 bg-[#E5A93B]/10 px-3 py-2.5 text-xs text-[#E9E4DA]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E5A93B]" strokeWidth={1.5} />
+                <div className="flex-1 space-y-0.5">
+                  <div className="font-medium text-[#E5A93B]">Çözümleme uyarıları</div>
+                  {resolveWarnings.map((warn, i) => (
+                    <div key={i} className="text-[11px] text-[#E9E4DA]/85">
+                      {warn}
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResolveWarnings([])}
+                  className="text-[#A6A199] hover:text-[#E9E4DA]"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* 2. Player & Beatmap */}
+          <section className="space-y-4 p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[13px] font-medium text-[#E9E4DA]">Oyuncu ve beatmap</h2>
+              <span className="font-mono text-[11px] tabular-nums text-[#6F6B64]">
+                {context.player.userId ? `ID #${context.player.userId}` : "Manuel"}
               </span>
             </div>
-          }
-        />
-      </section>
 
-      {/* Resolve Warnings Banner */}
-      {resolveWarnings.length > 0 && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-          <div className="flex-1 space-y-0.5">
-            <div className="font-semibold text-amber-300">Çözümleme Uyarıları</div>
-            {resolveWarnings.map((warn, i) => (
-              <div key={i} className="text-[11px] text-amber-200/90">
-                • {warn}
-              </div>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => setResolveWarnings([])}
-            className="text-amber-400 hover:text-amber-200"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Side-by-side Live Previews */}
-      <LivePreviewPanel
-        context={context}
-        hudTemplates={hudTemplates}
-        thumbnailTemplates={thumbnailTemplates}
-        hudTemplateId={hudTemplateId}
-        thumbnailTemplateId={thumbnailTemplateId}
-        hudTemplate={hudTemplate}
-        thumbnailTemplate={thumbnailTemplate}
-        onSelectHudTemplate={setHudTemplateId}
-        onSelectThumbnailTemplate={setThumbnailTemplateId}
-        onNavigateToStudio={onNavigateToStudio}
-      />
-
-      {/* Editable Metadata & Timing Grid */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* Left 7 columns: Player, Beatmap, Score */}
-        <div className="flex flex-col gap-4 xl:col-span-7">
-          {/* Player Card */}
-          <div className="rounded-xl border border-[#1F2937] bg-[#121722] p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <User className="h-4 w-4 text-[#FF66AA]" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                  Oyuncu Bilgileri
-                </h3>
-              </div>
-              <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                {context.player.userId ? `ID #${context.player.userId}` : "Yerel / Manuel"}
-              </span>
-            </div>
-
-            {/* Profile Override Lookup */}
-            <div className="mb-3 flex gap-2">
+            <div className="flex gap-2">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6F6B64]" strokeWidth={1.5} />
                 <input
                   type="text"
                   value={profileQuery}
@@ -999,30 +1049,28 @@ export function DashboardView({
                       void handleResolveProfile();
                     }
                   }}
-                  placeholder="Profil override: osu.ppy.sh/users/..., nick veya ID"
-                  className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#FF66AA] focus:outline-none"
+                  placeholder="Profil URL, nick veya ID"
+                  className="studio-input pl-8"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => void handleResolveProfile()}
                 disabled={resolvingProfile}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#FF66AA]/50 bg-[#FF66AA]/15 px-3 text-xs font-semibold text-[#FF8CC0] transition-colors hover:bg-[#FF66AA]/25 hover:text-white disabled:opacity-50"
+                className="studio-btn-secondary h-8 shrink-0 px-3 text-xs"
               >
                 {resolvingProfile ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Download className="h-3.5 w-3.5" />
+                  <Download className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
                 )}
-                Profili Çek
+                Profil çek
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="col-span-2">
-                <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                  Kullanıcı Adı
-                </label>
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Kullanıcı adı</label>
                 <input
                   type="text"
                   value={context.player.username}
@@ -1032,14 +1080,12 @@ export function DashboardView({
                       player: { ...prev.player, username: e.target.value || "Player" }
                     }))
                   }
-                  className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 text-xs text-slate-100 focus:border-[#FF66AA] focus:outline-none"
+                  className="studio-input"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                  Ülke Kodu
-                </label>
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Ülke</label>
                 <input
                   type="text"
                   maxLength={2}
@@ -1051,14 +1097,12 @@ export function DashboardView({
                       player: { ...prev.player, countryCode: clean || "XX" }
                     }));
                   }}
-                  className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 font-mono text-xs uppercase text-slate-100 focus:border-[#FF66AA] focus:outline-none"
+                  className="studio-input font-mono"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                  Global Sıra (#)
-                </label>
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Global #</label>
                 <input
                   type="number"
                   min={1}
@@ -1073,14 +1117,12 @@ export function DashboardView({
                       }
                     }))
                   }
-                  className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 font-mono text-xs text-slate-100 tabular-nums focus:border-[#FF66AA] focus:outline-none"
+                  className="studio-input font-mono tabular-nums"
                 />
               </div>
 
-              <div className="col-span-2 sm:col-span-2">
-                <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                  Ülke Sırası (#)
-                </label>
+              <div>
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Ülke #</label>
                 <input
                   type="number"
                   min={1}
@@ -1095,557 +1137,440 @@ export function DashboardView({
                       }
                     }))
                   }
-                  className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 font-mono text-xs text-slate-100 tabular-nums focus:border-[#FF66AA] focus:outline-none"
+                  className="studio-input font-mono tabular-nums"
                 />
               </div>
-            </div>
-          </div>
 
-          {/* Beatmap & Score Card */}
-          <div className="rounded-xl border border-[#1F2937] bg-[#121722] p-4 space-y-4">
-            {/* Beatmap */}
-            <div>
-              <div className="mb-3 flex items-center gap-2">
-                <Music2 className="h-4 w-4 text-[#FF66AA]" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                  Beatmap
-                </h3>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                <div className="sm:col-span-4">
-                  <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                    Sanatçı
-                  </label>
-                  <input
-                    type="text"
-                    value={context.beatmap.artist}
-                    onChange={(e) =>
-                      setContext((prev) => ({
-                        ...prev,
-                        beatmap: { ...prev.beatmap, artist: e.target.value }
-                      }))
-                    }
-                    className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 text-xs text-slate-100 focus:border-[#FF66AA] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-4">
-                  <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                    Parça Adı
-                  </label>
-                  <input
-                    type="text"
-                    value={context.beatmap.title}
-                    onChange={(e) =>
-                      setContext((prev) => ({
-                        ...prev,
-                        beatmap: { ...prev.beatmap, title: e.target.value }
-                      }))
-                    }
-                    className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 text-xs text-slate-100 focus:border-[#FF66AA] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                    Zorluk
-                  </label>
-                  <input
-                    type="text"
-                    value={context.beatmap.version}
-                    onChange={(e) =>
-                      setContext((prev) => ({
-                        ...prev,
-                        beatmap: { ...prev.beatmap, version: e.target.value }
-                      }))
-                    }
-                    className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 text-xs text-slate-100 focus:border-[#FF66AA] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[11px] font-medium text-amber-300">
-                    Modlu SR ★
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min={0}
-                    value={context.beatmap.starRating}
-                    onChange={(e) =>
-                      setContext((prev) => ({
-                        ...prev,
-                        beatmap: {
-                          ...prev.beatmap,
-                          starRating: roundTo(parseNonNegativeNumber(e.target.value, 0), 2)
-                        }
-                      }))
-                    }
-                    className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 font-mono text-xs text-amber-300 tabular-nums focus:border-[#FF66AA] focus:outline-none"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-[#1F2937]" />
-
-            {/* Score */}
-            <div>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Award className="h-4 w-4 text-[#FF66AA]" />
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                    Skor & Modlar
-                  </h3>
-                  <span
-                    className="rounded-md border border-[#FF66AA]/30 bg-[#FF66AA]/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#FF99C8]"
-                    title="Yerel Temmuz 2026 PP Rework motoru"
-                  >
-                    {context.score.ppEngine ?? "rosu-pp-202607"} ·{" "}
-                    {(context.score.ruleset ?? "stable") === "lazer" ? "Lazer" : "Stable"}
-                  </span>
-                  {context.score.apiScorePp !== null && context.score.apiScorePp !== undefined && (
-                    <span
-                      className="rounded-md border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] text-sky-300"
-                      title="Resmi osu! API v2 skor PP değeri (birincil değer yerel rosu-pp-202607 hesabıdır)"
-                    >
-                      API Skoru: {Math.round(context.score.apiScorePp)}pp
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-slate-400">Ruleset:</span>
-                  <div
-                    className="inline-flex rounded-lg border border-[#1F2937] bg-[#0B0E14] p-0.5"
-                    role="group"
-                    aria-label="PP Ruleset Modu"
-                  >
-                    {(
-                      [
-                        { id: "auto", label: "Auto" },
-                        { id: "stable", label: "Stable" },
-                        { id: "lazer", label: "Lazer" }
-                      ] as const
-                    ).map((opt) => {
-                      const active = ppRulesetMode === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => handleChangeRulesetMode(opt.id)}
-                          disabled={resolvingReplay}
-                          className={[
-                            "rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
-                            active
-                              ? "bg-[#FF66AA] text-white"
-                              : "text-slate-400 hover:text-slate-100"
-                          ].join(" ")}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-slate-400">PP</label>
-                  <input
-                    type="number"
-                    step="1"
-                    min={0}
-                    value={context.score.pp}
-                    onChange={(e) =>
-                      setContext((prev) => ({
-                        ...prev,
-                        score: {
-                          ...prev.score,
-                          pp: roundTo(parseNonNegativeNumber(e.target.value, 0), 1)
-                        }
-                      }))
-                    }
-                    className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 font-mono text-xs text-[#FF8CC0] tabular-nums focus:border-[#FF66AA] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                    Accuracy (%)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min={0}
-                    max={100}
-                    value={context.score.accuracy}
-                    onChange={(e) =>
-                      setContext((prev) => ({
-                        ...prev,
-                        score: {
-                          ...prev.score,
-                          accuracy: Math.min(100, roundTo(parseNonNegativeNumber(e.target.value, 0), 2))
-                        }
-                      }))
-                    }
-                    className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 font-mono text-xs text-emerald-300 tabular-nums focus:border-[#FF66AA] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                    Max Combo
-                  </label>
-                  <input
-                    type="number"
-                    step="1"
-                    min={0}
-                    value={context.score.maxCombo}
-                    onChange={(e) =>
-                      setContext((prev) => ({
-                        ...prev,
-                        score: {
-                          ...prev.score,
-                          maxCombo: Math.round(clampMin(Number.parseInt(e.target.value, 10) || 0, 0))
-                        }
-                      }))
-                    }
-                    className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 font-mono text-xs text-sky-300 tabular-nums focus:border-[#FF66AA] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                    Grade
-                  </label>
-                  <select
-                    value={context.score.grade}
-                    onChange={(e) =>
-                      setContext((prev) => ({
-                        ...prev,
-                        score: { ...prev.score, grade: e.target.value as OsuGrade }
-                      }))
-                    }
-                    className="h-8 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 font-mono text-xs font-semibold text-slate-100 focus:border-[#FF66AA] focus:outline-none"
-                  >
-                    {OSU_GRADES.map((grade) => (
-                      <option key={grade} value={grade}>
-                        {grade}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Mods Tag Editor */}
-              <div className="mt-3">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label className="text-[11px] font-medium text-slate-400">
-                    Aktif Modlar
-                  </label>
-                  {context.score.mods.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setMods([])}
-                      className="text-[11px] text-slate-500 hover:text-rose-400"
-                    >
-                      NoMod Yap
-                    </button>
-                  )}
-                </div>
-
-                {/* Selected mod tags + custom input */}
-                <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-[#1F2937] bg-[#0B0E14] p-2">
-                  {context.score.mods.length === 0 ? (
-                    <span className="px-1 text-[11px] text-slate-500">NoMod (mod seçilmedi)</span>
-                  ) : (
-                    context.score.mods.map((mod) => (
-                      <span
-                        key={mod}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#FF66AA]/40 bg-[#FF66AA]/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#FF99C8]"
-                      >
-                        {mod}
-                        <button
-                          type="button"
-                          onClick={() => toggleMod(mod)}
-                          aria-label={`${mod} modunu kaldır`}
-                          className="text-[#FF99C8]/70 hover:text-white"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))
-                  )}
-
-                  <input
-                    type="text"
-                    value={customModInput}
-                    onChange={(e) => setCustomModInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === ",") {
-                        e.preventDefault();
-                        handleAddCustomMod();
-                      }
-                    }}
-                    placeholder="+ Mod ekle (örn. EZHDDT)"
-                    className="ml-auto min-w-[140px] flex-1 bg-transparent px-1.5 py-0.5 font-mono text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none"
-                  />
-                </div>
-
-                {/* Quick toggle buttons */}
-                <div className="flex flex-wrap gap-1">
-                  {COMMON_MODS.map((mod) => {
-                    const active = context.score.mods.includes(mod);
-                    return (
-                      <button
-                        key={mod}
-                        type="button"
-                        onClick={() => toggleMod(mod)}
-                        className={[
-                          "rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors",
-                          active
-                            ? "border-[#FF66AA] bg-[#FF66AA] text-[#0B0E14]"
-                            : "border-[#1F2937] bg-[#0B0E14] text-slate-400 hover:border-[#374151] hover:text-slate-200"
-                        ].join(" ")}
-                      >
-                        {mod}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right 5 columns: Thumbnail Message + Timing Fine-Tuning + Actions */}
-        <div className="flex flex-col gap-4 xl:col-span-5">
-          {/* Thumbnail Center Message */}
-          <div className="rounded-xl border border-[#1F2937] bg-[#121722] p-4">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-[#FF66AA]" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                  Thumbnail Orta Mesaj
-                </h3>
-              </div>
-              {context.custom.message.trim().length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
+              <div className="col-span-2 sm:col-span-2">
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Sanatçı</label>
+                <input
+                  type="text"
+                  value={context.beatmap.artist}
+                  onChange={(e) =>
                     setContext((prev) => ({
                       ...prev,
-                      custom: { ...prev.custom, message: "" }
+                      beatmap: { ...prev.beatmap, artist: e.target.value }
                     }))
                   }
-                  className="text-[11px] text-slate-400 hover:text-rose-400"
-                >
-                  Temizle
-                </button>
-              )}
-            </div>
-
-            <input
-              type="text"
-              value={context.custom.message}
-              onChange={(e) =>
-                setContext((prev) => ({
-                  ...prev,
-                  custom: { ...prev.custom, message: e.target.value }
-                }))
-              }
-              placeholder="EZHDDT TOPPLAY?"
-              className="h-9 w-full rounded-lg border border-[#1F2937] bg-[#0B0E14] px-3 text-sm font-medium text-white placeholder:text-slate-600 focus:border-[#FF66AA] focus:outline-none"
-            />
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              Boş bırakıldığında otomatik gizlenir
-            </p>
-          </div>
-
-          {/* Timing Fine-Tuning */}
-          <div className="rounded-xl border border-[#1F2937] bg-[#121722] p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[#FF66AA]" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                  HUD Zamanlama İnce Ayarı
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTiming({ ...DEFAULT_TIMING })}
-                className="text-[11px] text-slate-500 hover:text-slate-200"
-              >
-                Varsayılana Sıfırla
-              </button>
-            </div>
-
-            {/* showResultsScreen toggle */}
-            <div className="mb-3 flex items-center justify-between rounded-lg border border-[#1F2937] bg-[#0B0E14] px-3 py-2">
-              <div>
-                <div className="text-xs font-medium text-slate-200">
-                  Sonuç Ekranında HUD Gizle
-                </div>
-                <div className="text-[11px] text-slate-500">
-                  Açıkken video bitiminden önce HUD yumuşakça söner
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={timing.showResultsScreen}
-                onClick={() =>
-                  setTiming((prev) => ({ ...prev, showResultsScreen: !prev.showResultsScreen }))
-                }
-                className={[
-                  "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors",
-                  timing.showResultsScreen ? "bg-[#FF66AA]" : "bg-[#1F2937]"
-                ].join(" ")}
-              >
-                <span
-                  className={[
-                    "inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
-                    timing.showResultsScreen ? "translate-x-6" : "translate-x-1"
-                  ].join(" ")}
+                  className="studio-input"
                 />
-              </button>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Modlu SR</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  value={context.beatmap.starRating}
+                  onChange={(e) =>
+                    setContext((prev) => ({
+                      ...prev,
+                      beatmap: {
+                        ...prev.beatmap,
+                        starRating: roundTo(parseNonNegativeNumber(e.target.value, 0), 2)
+                      }
+                    }))
+                  }
+                  className="studio-input font-mono tabular-nums"
+                />
+              </div>
+
+              <div className="col-span-2">
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Parça adı</label>
+                <input
+                  type="text"
+                  value={context.beatmap.title}
+                  onChange={(e) =>
+                    setContext((prev) => ({
+                      ...prev,
+                      beatmap: { ...prev.beatmap, title: e.target.value }
+                    }))
+                  }
+                  className="studio-input"
+                />
+              </div>
+
+              <div className="col-span-2">
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Zorluk</label>
+                <input
+                  type="text"
+                  value={context.beatmap.version}
+                  onChange={(e) =>
+                    setContext((prev) => ({
+                      ...prev,
+                      beatmap: { ...prev.beatmap, version: e.target.value }
+                    }))
+                  }
+                  className="studio-input"
+                />
+              </div>
             </div>
+          </section>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <TimingStepper
-                label="Fade-In Başlangıç"
-                hint="LeadInHold"
-                value={timing.fadeInStart}
-                step={0.1}
-                min={0}
-                max={30}
-                onChange={(v) => setTiming((prev) => ({ ...prev, fadeInStart: v }))}
-              />
-
-              <TimingStepper
-                label="Bitişten Önce Sönme"
-                hint="±0.1s hassasiyet"
-                value={timing.resultsBeforeEndOffset}
-                step={0.1}
-                min={0}
-                max={60}
-                disabled={!timing.showResultsScreen}
-                onChange={(v) => setTiming((prev) => ({ ...prev, resultsBeforeEndOffset: v }))}
-              />
-
-              <TimingStepper
-                label="Fade-In Süresi"
-                value={timing.fadeInDuration}
-                step={0.05}
-                min={0}
-                max={5}
-                onChange={(v) => setTiming((prev) => ({ ...prev, fadeInDuration: v }))}
-              />
-
-              <TimingStepper
-                label="Fade-Out Süresi"
-                value={timing.fadeOutDuration}
-                step={0.05}
-                min={0}
-                max={5}
-                disabled={!timing.showResultsScreen}
-                onChange={(v) => setTiming((prev) => ({ ...prev, fadeOutDuration: v }))}
-              />
-            </div>
-          </div>
-
-          {/* 3 One-Click Action Buttons */}
-          <div className="rounded-xl border border-[#1F2937] bg-[#121722] p-4">
-            <div className="mb-3 flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-[#FF66AA]" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                Tek Tık Üretim
-              </h3>
-            </div>
-
-            <div className="flex flex-col gap-2.5">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => void handleExportThumbnail()}
-                  disabled={exportingThumb || !thumbnailTemplate}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-3 text-xs font-semibold text-slate-100 transition-colors hover:border-[#FF66AA]/50 hover:bg-[#171D2B] disabled:opacity-50"
+          {/* 3. Score & Mods */}
+          <section className="space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-[13px] font-medium text-[#E9E4DA]">Skor ve modlar</h2>
+                <span
+                  className="font-mono text-[11px] text-[#6F6B64]"
+                  title="Yerel Temmuz 2026 PP Rework motoru"
                 >
-                  {exportingThumb ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#FF66AA]" />
-                  ) : (
-                    <ImageIcon className="h-4 w-4 text-[#FF66AA]" />
-                  )}
-                  Sadece Thumbnail Üret
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => void handleExportHudPng()}
-                  disabled={exportingHud || !hudTemplate}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-3 text-xs font-semibold text-slate-100 transition-colors hover:border-[#FF66AA]/50 hover:bg-[#171D2B] disabled:opacity-50"
-                >
-                  {exportingHud ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#FF66AA]" />
-                  ) : (
-                    <Layers className="h-4 w-4 text-[#FF66AA]" />
-                  )}
-                  Sadece HUD PNG Üret
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDanserModalOpen(true)}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-3 text-xs font-semibold text-slate-100 transition-colors hover:border-[#FF66AA]/50 hover:bg-[#171D2B] sm:col-span-2"
-                >
-                  <Sliders className="h-4 w-4 text-[#FF66AA]" />
-                  <span>Danser Ayarları (Tekli)</span>
-                  {countOverrideLeaves(danserOverrides) > 0 && (
-                    <span className="rounded-full bg-[#FF66AA]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FF66AA]">
-                      {countOverrideLeaves(danserOverrides)}
-                    </span>
-                  )}
-                </button>
+                  {context.score.ppEngine ?? "rosu-pp-202607"} ·{" "}
+                  {(context.score.ruleset ?? "stable") === "lazer" ? "Lazer" : "Stable"}
+                </span>
+                {context.score.apiScorePp !== null && context.score.apiScorePp !== undefined && (
+                  <span
+                    className="font-mono text-[11px] tabular-nums text-[#A6A199]"
+                    title="Resmi osu! API v2 skor PP değeri"
+                  >
+                    API {Math.round(context.score.apiScorePp)}pp
+                  </span>
+                )}
               </div>
 
               <PlayerCardPanel hasCardData={Boolean(context.player.card)} onChange={setPlayerCard} />
 
               <div
-                title={
-                  replayPath
-                    ? "Danser Pass 1 + HUD/Thumbnail + NVENC Pass 2 tam üretim kuyruğa eklenir"
-                    : "Tam video renderı için önce bir .osr replay dosyası seçin"
-                }
+                className="inline-flex rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#101215] p-0.5"
+                role="group"
+                aria-label="PP ruleset modu"
               >
+                {(
+                  [
+                    { id: "auto", label: "Auto" },
+                    { id: "stable", label: "Stable" },
+                    { id: "lazer", label: "Lazer" }
+                  ] as const
+                ).map((opt) => {
+                  const active = ppRulesetMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleChangeRulesetMode(opt.id)}
+                      disabled={resolvingReplay}
+                      className={[
+                        "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors duration-150",
+                        active
+                          ? "bg-[#E9E4DA] text-[#141619]"
+                          : "text-[#A6A199] hover:text-[#E9E4DA]"
+                      ].join(" ")}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-[11px] text-[#A6A199]">PP</label>
+                <input
+                  type="number"
+                  step="1"
+                  min={0}
+                  value={context.score.pp}
+                  onChange={(e) =>
+                    setContext((prev) => ({
+                      ...prev,
+                      score: {
+                        ...prev.score,
+                        pp: roundTo(parseNonNegativeNumber(e.target.value, 0), 1)
+                      }
+                    }))
+                  }
+                  className="studio-input font-mono font-medium tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Accuracy %</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={100}
+                  value={context.score.accuracy}
+                  onChange={(e) =>
+                    setContext((prev) => ({
+                      ...prev,
+                      score: {
+                        ...prev.score,
+                        accuracy: Math.min(100, roundTo(parseNonNegativeNumber(e.target.value, 0), 2))
+                      }
+                    }))
+                  }
+                  className="studio-input font-mono tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Max combo</label>
+                <input
+                  type="number"
+                  step="1"
+                  min={0}
+                  value={context.score.maxCombo}
+                  onChange={(e) =>
+                    setContext((prev) => ({
+                      ...prev,
+                      score: {
+                        ...prev.score,
+                        maxCombo: Math.round(clampMin(Number.parseInt(e.target.value, 10) || 0, 0))
+                      }
+                    }))
+                  }
+                  className="studio-input font-mono tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-[#A6A199]">Grade</label>
+                <select
+                  value={context.score.grade}
+                  onChange={(e) =>
+                    setContext((prev) => ({
+                      ...prev,
+                      score: { ...prev.score, grade: e.target.value as OsuGrade }
+                    }))
+                  }
+                  className="studio-select w-full font-mono font-medium"
+                >
+                  {OSU_GRADES.map((grade) => (
+                    <option key={grade} value={grade}>
+                      {grade}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-[11px] text-[#A6A199]">Aktif modlar</label>
+                {context.score.mods.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setMods([])}
+                    className="text-[11px] text-[#6F6B64] hover:text-[#E9E4DA]"
+                  >
+                    NoMod yap
+                  </button>
+                )}
+              </div>
+
+              <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#101215] p-2">
+                {context.score.mods.length === 0 ? (
+                  <span className="px-1 text-[11px] text-[#6F6B64]">NoMod</span>
+                ) : (
+                  context.score.mods.map((mod) => (
+                    <span
+                      key={mod}
+                      className="inline-flex items-center gap-1 rounded-md bg-[#23292E] px-2 py-0.5 font-mono text-[11px] font-medium text-[#E9E4DA]"
+                    >
+                      {mod}
+                      <button
+                        type="button"
+                        onClick={() => toggleMod(mod)}
+                        aria-label={`${mod} modunu kaldır`}
+                        className="text-[#6F6B64] hover:text-[#E9E4DA]"
+                      >
+                        <X className="h-3 w-3" strokeWidth={1.5} />
+                      </button>
+                    </span>
+                  ))
+                )}
+
+                <input
+                  type="text"
+                  value={customModInput}
+                  onChange={(e) => setCustomModInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === ",") {
+                      e.preventDefault();
+                      handleAddCustomMod();
+                    }
+                  }}
+                  placeholder="+ Mod ekle (EZHDDT)"
+                  className="ml-auto min-w-[130px] flex-1 bg-transparent px-1.5 py-0.5 font-mono text-xs text-[#E9E4DA] placeholder:text-[#6F6B64] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {COMMON_MODS.map((mod) => {
+                  const active = context.score.mods.includes(mod);
+                  return (
+                    <button
+                      key={mod}
+                      type="button"
+                      onClick={() => toggleMod(mod)}
+                      className={[
+                        "rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors duration-150",
+                        active
+                          ? "border-[#E9E4DA] bg-[#E9E4DA] text-[#141619]"
+                          : "border-[rgba(233,228,218,0.08)] bg-[#141619] text-[#A6A199] hover:border-[rgba(233,228,218,0.18)] hover:text-[#E9E4DA]"
+                      ].join(" ")}
+                    >
+                      {mod}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 4. Thumbnail Message & HUD Timing */}
+          <section className="space-y-4 p-5">
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-[13px] font-medium text-[#E9E4DA]">
+                  Thumbnail orta mesaj
+                </label>
+                {context.custom.message.trim().length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setContext((prev) => ({
+                        ...prev,
+                        custom: { ...prev.custom, message: "" }
+                      }))
+                    }
+                    className="text-[11px] text-[#6F6B64] hover:text-[#E9E4DA]"
+                  >
+                    Temizle
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                value={context.custom.message}
+                onChange={(e) =>
+                  setContext((prev) => ({
+                    ...prev,
+                    custom: { ...prev.custom, message: e.target.value }
+                  }))
+                }
+                placeholder="EZHDDT TOPPLAY?"
+                className="studio-input h-9 text-[13px] font-medium"
+              />
+              <p className="mt-1.5 text-[11px] text-[#6F6B64]">
+                Boş bırakıldığında gizlenir
+              </p>
+            </div>
+
+            <div className="border-t border-[rgba(233,228,218,0.08)] pt-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-[13px] font-medium text-[#E9E4DA]">HUD zamanlama</h2>
                 <button
                   type="button"
-                  onClick={() => void handleEnqueueFullRender()}
-                  disabled={!replayPath || enqueuingJob || resolvingReplay}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#FF66AA] px-4 text-sm font-bold text-[#0B0E14] transition-colors hover:bg-[#FF7AB5] disabled:cursor-not-allowed disabled:bg-[#2A2F3D] disabled:text-slate-500"
+                  onClick={() => setTiming({ ...DEFAULT_TIMING })}
+                  className="text-[11px] text-[#6F6B64] hover:text-[#E9E4DA]"
                 >
-                  {enqueuingJob ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : replayPath ? (
-                    <Play className="h-4 w-4 fill-current" />
-                  ) : (
-                    <Film className="h-4 w-4" />
-                  )}
-                  Tam Video + Thumbnail Renderla
+                  Sıfırla
                 </button>
               </div>
 
-              {!replayPath && (
-                <p className="text-center text-[11px] text-slate-500">
-                  Tam video renderını etkinleştirmek için yukarıdan bir <span className="font-mono text-slate-400">.osr</span> dosyası bırakın.
-                </p>
-              )}
+              <div className="mb-3 flex items-center justify-between rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-3 py-2.5">
+                <div>
+                  <div className="text-xs font-medium text-[#E9E4DA]">
+                    Sonuç ekranında HUD gizle
+                  </div>
+                  <div className="text-[11px] text-[#6F6B64]">
+                    Video bitiminden önce yumuşakça söner
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={timing.showResultsScreen}
+                  onClick={() =>
+                    setTiming((prev) => ({ ...prev, showResultsScreen: !prev.showResultsScreen }))
+                  }
+                  className={[
+                    "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-150",
+                    timing.showResultsScreen ? "bg-[#E41B42]" : "bg-[#2A3138]"
+                  ].join(" ")}
+                >
+                  <span
+                    className={[
+                      "inline-block h-3.5 w-3.5 transform rounded-full bg-[#E9E4DA] transition-transform duration-150",
+                      timing.showResultsScreen ? "translate-x-4.5" : "translate-x-1"
+                    ].join(" ")}
+                  />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <TimingStepper
+                  label="Fade-in başlangıç"
+                  hint="LeadInHold"
+                  value={timing.fadeInStart}
+                  step={0.1}
+                  min={0}
+                  max={30}
+                  onChange={(v) => setTiming((prev) => ({ ...prev, fadeInStart: v }))}
+                />
+
+                <TimingStepper
+                  label="Bitişten önce sönme"
+                  hint="±0.1 sn"
+                  value={timing.resultsBeforeEndOffset}
+                  step={0.1}
+                  min={0}
+                  max={60}
+                  disabled={!timing.showResultsScreen}
+                  onChange={(v) => setTiming((prev) => ({ ...prev, resultsBeforeEndOffset: v }))}
+                />
+
+                <TimingStepper
+                  label="Fade-in süresi"
+                  value={timing.fadeInDuration}
+                  step={0.05}
+                  min={0}
+                  max={5}
+                  onChange={(v) => setTiming((prev) => ({ ...prev, fadeInDuration: v }))}
+                />
+
+                <TimingStepper
+                  label="Fade-out süresi"
+                  value={timing.fadeOutDuration}
+                  step={0.05}
+                  min={0}
+                  max={5}
+                  disabled={!timing.showResultsScreen}
+                  onChange={(v) => setTiming((prev) => ({ ...prev, fadeOutDuration: v }))}
+                />
+              </div>
             </div>
+          </section>
+        </div>
+
+        {/* Right column: calm sticky broadcast preview stage */}
+        <div className="p-6 xl:col-span-7">
+          <div className="xl:sticky xl:top-20">
+            <LivePreviewPanel
+              context={context}
+              hudTemplates={hudTemplates}
+              thumbnailTemplates={thumbnailTemplates}
+              hudTemplateId={hudTemplateId}
+              thumbnailTemplateId={thumbnailTemplateId}
+              hudTemplate={hudTemplate}
+              thumbnailTemplate={thumbnailTemplate}
+              onSelectHudTemplate={setHudTemplateId}
+              onSelectThumbnailTemplate={setThumbnailTemplateId}
+              onNavigateToStudio={onNavigateToStudio}
+            />
           </div>
         </div>
-      </section>
+      </div>
 
       <DanserSettingsModal
         open={danserModalOpen}
         profileKey="solo"
-        profileLabel="Tekli Render (Dashboard)"
+        profileLabel="Tekli render (Dashboard)"
         onClose={() => setDanserModalOpen(false)}
         onSaved={(next) => setDanserOverrides(next)}
       />

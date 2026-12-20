@@ -82,13 +82,13 @@ export function DependencyHealthCard() {
   );
 
   return (
-    <section className="rounded-lg border border-[#1F2937] bg-[#121722] p-5">
+    <section className="rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-white">
             Bağımlılık ve Donanım Sağlığı
           </h2>
-          <p className="mt-0.5 text-xs text-slate-400">
+          <p className="mt-0.5 text-xs text-[#A6A199]">
             danser-go, FFmpeg, FFprobe ve RTX 4060 NVENC donanım kodlayıcı durumu.
           </p>
         </div>
@@ -97,7 +97,7 @@ export function DependencyHealthCard() {
           type="button"
           disabled={verifying}
           onClick={handleVerifyAndTest}
-          className="flex items-center gap-2 rounded-md bg-[#FF66AA] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#E55395] disabled:opacity-50"
+          className="flex items-center gap-2 rounded-md bg-[#E41B42] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#C81639] disabled:opacity-50"
         >
           {verifying ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -139,61 +139,61 @@ export function DependencyHealthCard() {
       )}
 
       {loading && !status ? (
-        <div className="flex items-center gap-2 py-4 text-xs text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin text-[#FF66AA]" />
+        <div className="flex items-center gap-2 py-4 text-xs text-[#A6A199]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#E41B42]" />
           <span>Bağımlılık durumu kontrol ediliyor...</span>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {/* danser-go */}
-          <div className="rounded-md border border-[#1F2937] bg-[#0B0E14] p-3">
+          <div className="rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Terminal className="h-3.5 w-3.5 text-[#FF66AA]" />
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#E9E4DA]">
+                <Terminal className="h-3.5 w-3.5 text-[#E41B42]" />
                 danser-go
               </span>
               <StatusBadge ok={danserOk} label={danserOk ? "Hazır" : "Eksik"} />
             </div>
-            <p className="truncate font-mono text-[11px] text-slate-400" title={status?.danser.binaryPath}>
+            <p className="truncate font-mono text-[11px] text-[#A6A199]" title={status?.danser.binaryPath}>
               {status?.danser.binaryPath || "Kurulu değil"}
             </p>
             {status?.danser.supportedFlags && (
-              <p className="mt-1 text-[10px] text-slate-500 tabular-nums">
+              <p className="mt-1 text-[10px] text-[#6F6B64] tabular-nums">
                 {status.danser.supportedFlags.length} CLI bayrağı algılandı
               </p>
             )}
           </div>
 
           {/* ffmpeg */}
-          <div className="rounded-md border border-[#1F2937] bg-[#0B0E14] p-3">
+          <div className="rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Film className="h-3.5 w-3.5 text-sky-400" />
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#E9E4DA]">
+                <Film className="h-3.5 w-3.5 text-[#A6A199]" />
                 ffmpeg
               </span>
               <StatusBadge ok={ffmpegOk} label={ffmpegOk ? "Hazır" : "Eksik"} />
             </div>
-            <p className="truncate font-mono text-[11px] text-slate-400" title={status?.ffmpeg.ffmpegPath}>
+            <p className="truncate font-mono text-[11px] text-[#A6A199]" title={status?.ffmpeg.ffmpegPath}>
               {status?.ffmpeg.ffmpegPath || "Kurulu değil"}
             </p>
-            <p className="mt-1 truncate text-[10px] text-slate-500" title={status?.ffmpeg.version}>
+            <p className="mt-1 truncate text-[10px] text-[#6F6B64]" title={status?.ffmpeg.version}>
               {status?.ffmpeg.version || "Sürüm bilinmiyor"}
             </p>
           </div>
 
           {/* ffprobe */}
-          <div className="rounded-md border border-[#1F2937] bg-[#0B0E14] p-3">
+          <div className="rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Film className="h-3.5 w-3.5 text-indigo-400" />
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#E9E4DA]">
+                <Film className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
                 ffprobe
               </span>
               <StatusBadge ok={ffprobeOk} label={ffprobeOk ? "Hazır" : "Eksik"} />
             </div>
-            <p className="truncate font-mono text-[11px] text-slate-400" title={status?.ffmpeg.ffprobePath}>
+            <p className="truncate font-mono text-[11px] text-[#A6A199]" title={status?.ffmpeg.ffprobePath}>
               {status?.ffmpeg.ffprobePath || "Kurulu değil"}
             </p>
-            <p className="mt-1 text-[10px] text-slate-500">
+            <p className="mt-1 text-[10px] text-[#6F6B64]">
               Süre ve akış analizi
             </p>
           </div>
@@ -218,18 +218,18 @@ export function DependencyHealthCard() {
           </div>
 
           {/* RTX 4060 h264_nvenc */}
-          <div className="rounded-md border border-[#1F2937] bg-[#0B0E14] p-3">
+          <div className="rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#E9E4DA]">
                 <Cpu className="h-3.5 w-3.5 text-emerald-400" />
                 h264_nvenc
               </span>
               <StatusBadge ok={nvencOk} label={nvencOk ? "Aktif" : "Pasif"} />
             </div>
-            <p className="text-[11px] text-slate-300">
+            <p className="text-[11px] text-[#A6A199]">
               RTX 4060 GPU Kodlama
             </p>
-            <p className="mt-1 text-[10px] text-slate-500">
+            <p className="mt-1 text-[10px] text-[#6F6B64]">
               {status?.ffmpeg.libx264Supported
                 ? "Yedek libx264 hazır"
                 : "Yedek kodlayıcı doğrulanmadı"}

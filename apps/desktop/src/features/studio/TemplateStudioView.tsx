@@ -25,7 +25,7 @@ import {
   Plus,
   Save,
   Share2,
-  Sparkles,
+  Info,
   Trash2,
   X
 } from "lucide-react";
@@ -697,9 +697,9 @@ export function TemplateStudioView({
   const isLongMessage = mockContext.custom.message.length > 25;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#0B0E14] text-slate-100">
+    <div className="flex h-full min-h-0 flex-col bg-[#141619] text-[#E9E4DA]">
       {/* Top Template Toolbar */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] bg-[#121722] px-4 py-2.5">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Şablon Seç"
@@ -707,7 +707,7 @@ export function TemplateStudioView({
             onChange={(e) => {
               if (e.target.value) void loadTemplateById(e.target.value);
             }}
-            className="min-w-56 rounded-md border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:border-[#FF66AA] focus:outline-none"
+            className="min-w-56 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1.5 text-xs font-medium text-[#E9E4DA] focus:border-[#E41B42] focus:outline-none"
           >
             {summaries.map((s) => (
               <option key={s.id} value={s.id}>
@@ -725,8 +725,8 @@ export function TemplateStudioView({
 
           {/* Quick Canvas Dimensions */}
           {template && (
-            <div className="flex items-center gap-1 rounded-md border border-[#1F2937] bg-[#0B0E14] px-2 py-1 text-xs">
-              <span className="text-[10px] text-slate-500">Tuval:</span>
+            <div className="flex items-center gap-1 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2 py-1 text-xs">
+              <span className="text-[10px] text-[#6F6B64]">Tuval:</span>
               <input
                 type="number"
                 min={64}
@@ -739,9 +739,9 @@ export function TemplateStudioView({
                     canvas: { ...prev.canvas, width }
                   }));
                 }}
-                className="w-14 bg-transparent text-right font-mono text-xs text-slate-100 tabular-nums focus:outline-none"
+                className="w-14 bg-transparent text-right font-mono text-xs text-[#E9E4DA] tabular-nums focus:outline-none"
               />
-              <span className="text-slate-600">×</span>
+              <span className="text-[#6F6B64]">×</span>
               <input
                 type="number"
                 min={64}
@@ -754,7 +754,7 @@ export function TemplateStudioView({
                     canvas: { ...prev.canvas, height }
                   }));
                 }}
-                className="w-14 bg-transparent font-mono text-xs text-slate-100 tabular-nums focus:outline-none"
+                className="w-14 bg-transparent font-mono text-xs text-[#E9E4DA] tabular-nums focus:outline-none"
               />
             </div>
           )}
@@ -765,8 +765,8 @@ export function TemplateStudioView({
               onClick={() => setShowTimelineBar((v) => !v)}
               className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 showTimelineBar
-                  ? "border-[#FF66AA]/50 bg-[#FF66AA]/15 text-[#FF99C8]"
-                  : "border-[#1F2937] bg-[#0B0E14] text-slate-300 hover:border-slate-600"
+                  ? "border-[#E41B42]/50 bg-[#E41B42]/15 text-[#E9E4DA]"
+                  : "border-[rgba(233,228,218,0.08)] bg-[#141619] text-[#A6A199] hover:border-[rgba(233,228,218,0.22)]"
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
@@ -787,9 +787,9 @@ export function TemplateStudioView({
               setNewModalOpen(true);
               setDupModalOpen(false);
             }}
-            className="flex items-center gap-1 rounded-md border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
+            className="flex items-center gap-1 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1.5 text-xs font-medium text-[#E9E4DA] hover:border-[rgba(233,228,218,0.22)]"
           >
-            <Plus className="h-3.5 w-3.5 text-[#FF66AA]" />
+            <Plus className="h-3.5 w-3.5 text-[#E41B42]" />
             <span>Yeni Şablon</span>
           </button>
 
@@ -802,7 +802,7 @@ export function TemplateStudioView({
               setDupModalOpen(true);
               setNewModalOpen(false);
             }}
-            className="flex items-center gap-1 rounded-md border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600 disabled:opacity-40"
+            className="flex items-center gap-1 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1.5 text-xs font-medium text-[#E9E4DA] hover:border-[rgba(233,228,218,0.22)] disabled:opacity-40"
           >
             <Copy className="h-3.5 w-3.5" />
             <span>Kopyala</span>
@@ -812,7 +812,7 @@ export function TemplateStudioView({
             type="button"
             disabled={!template || saving}
             onClick={handleSave}
-            className="flex items-center gap-1 rounded-md bg-[#FF66AA] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#E55395] disabled:opacity-40"
+            className="flex items-center gap-1 rounded-md bg-[#E41B42] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#C81639] disabled:opacity-40"
           >
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -833,7 +833,7 @@ export function TemplateStudioView({
             </button>
           )}
 
-          <div className="mx-1 h-5 w-px bg-[#1F2937]" />
+          <div className="mx-1 h-5 w-px bg-[rgba(233,228,218,0.08)]" />
 
           <button
             type="button"
@@ -843,9 +843,9 @@ export function TemplateStudioView({
               setShareModalOpen(false);
               setConversionNotice(null);
             }}
-            className="flex items-center gap-1 rounded-md border border-[#FF66AA]/40 bg-[#FF66AA]/10 px-2.5 py-1.5 text-xs font-medium text-[#FF99C8] hover:bg-[#FF66AA]/20 disabled:opacity-40"
+            className="flex items-center gap-1 rounded-md border border-[#E41B42]/40 bg-[#E41B42]/10 px-2.5 py-1.5 text-xs font-medium text-[#E9E4DA] hover:bg-[#E41B42]/20 disabled:opacity-40"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Info className="h-3.5 w-3.5" />
             <span>Tasarım İçe Aktar</span>
           </button>
 
@@ -853,9 +853,9 @@ export function TemplateStudioView({
             type="button"
             disabled={busyBundle}
             onClick={handleOpenBundleInspect}
-            className="flex items-center gap-1 rounded-md border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-slate-600 hover:text-white disabled:opacity-40"
+            className="flex items-center gap-1 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1.5 text-xs text-[#A6A199] hover:border-[rgba(233,228,218,0.22)] hover:text-[#E9E4DA] disabled:opacity-40"
           >
-            <Package className="h-3.5 w-3.5 text-sky-400" />
+            <Package className="h-3.5 w-3.5 text-[#A6A199]" />
             <span>Paket Aç</span>
           </button>
 
@@ -866,18 +866,18 @@ export function TemplateStudioView({
               setShareModalOpen((v) => !v);
               setDesignModalOpen(false);
             }}
-            className="flex items-center gap-1 rounded-md border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-slate-600 hover:text-white disabled:opacity-40"
+            className="flex items-center gap-1 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1.5 text-xs text-[#A6A199] hover:border-[rgba(233,228,218,0.22)] hover:text-[#E9E4DA] disabled:opacity-40"
           >
             <Share2 className="h-3.5 w-3.5 text-emerald-400" />
             <span>Paylaş (.osutpl)</span>
           </button>
 
-          <div className="mx-1 h-5 w-px bg-[#1F2937]" />
+          <div className="mx-1 h-5 w-px bg-[rgba(233,228,218,0.08)]" />
 
           <button
             type="button"
             onClick={handleImportJson}
-            className="flex items-center gap-1 rounded-md border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-slate-600 hover:text-white"
+            className="flex items-center gap-1 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1.5 text-xs text-[#A6A199] hover:border-[rgba(233,228,218,0.22)] hover:text-[#E9E4DA]"
           >
             <FileUp className="h-3.5 w-3.5" />
             <span>JSON İçe Aktar</span>
@@ -887,7 +887,7 @@ export function TemplateStudioView({
             type="button"
             disabled={!template}
             onClick={handleExportJson}
-            className="flex items-center gap-1 rounded-md border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-slate-600 hover:text-white disabled:opacity-40"
+            className="flex items-center gap-1 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1.5 text-xs text-[#A6A199] hover:border-[rgba(233,228,218,0.22)] hover:text-[#E9E4DA] disabled:opacity-40"
           >
             <FileDown className="h-3.5 w-3.5" />
             <span>JSON Dışa Aktar</span>
@@ -897,10 +897,10 @@ export function TemplateStudioView({
 
       {/* Collapsible Timeline Summary Quick Controls */}
       {showTimelineBar && template && template.purpose === "video_overlay" && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-[#1F2937] bg-[#0F141F] px-4 py-2 text-xs">
-          <span className="font-semibold text-slate-300">HUD Zamanlama:</span>
+        <div className="flex flex-wrap items-center gap-3 border-b border-[rgba(233,228,218,0.08)] bg-[#0F141F] px-4 py-2 text-xs">
+          <span className="font-semibold text-[#A6A199]">HUD Zamanlama:</span>
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-400">Giriş (sn)</span>
+            <span className="text-[#A6A199]">Giriş (sn)</span>
             <input
               type="number"
               step={0.1}
@@ -915,11 +915,11 @@ export function TemplateStudioView({
                   }
                 }))
               }
-              className="w-16 rounded border border-[#1F2937] bg-[#0B0E14] px-1.5 py-0.5 text-slate-100 tabular-nums"
+              className="w-16 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-1.5 py-0.5 text-[#E9E4DA] tabular-nums"
             />
           </label>
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-400">Fade-In (sn)</span>
+            <span className="text-[#A6A199]">Fade-In (sn)</span>
             <input
               type="number"
               step={0.05}
@@ -934,11 +934,11 @@ export function TemplateStudioView({
                   }
                 }))
               }
-              className="w-16 rounded border border-[#1F2937] bg-[#0B0E14] px-1.5 py-0.5 text-slate-100 tabular-nums"
+              className="w-16 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-1.5 py-0.5 text-[#E9E4DA] tabular-nums"
             />
           </label>
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-400">Çıkış Modu</span>
+            <span className="text-[#A6A199]">Çıkış Modu</span>
             <select
               value={template.timeline.fadeOutMode}
               onChange={(e) =>
@@ -950,7 +950,7 @@ export function TemplateStudioView({
                   }
                 }))
               }
-              className="rounded border border-[#1F2937] bg-[#0B0E14] px-2 py-0.5 text-slate-100"
+              className="rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2 py-0.5 text-[#E9E4DA]"
             >
               <option value="before_results">Sonuç Ekranından Önce</option>
               <option value="before_end">Video Bitmeden Önce</option>
@@ -958,7 +958,7 @@ export function TemplateStudioView({
             </select>
           </label>
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-400">Sonuç Öncesi Pay (sn)</span>
+            <span className="text-[#A6A199]">Sonuç Öncesi Pay (sn)</span>
             <input
               type="number"
               step={0.1}
@@ -973,11 +973,11 @@ export function TemplateStudioView({
                   }
                 }))
               }
-              className="w-16 rounded border border-[#1F2937] bg-[#0B0E14] px-1.5 py-0.5 text-slate-100 tabular-nums"
+              className="w-16 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-1.5 py-0.5 text-[#E9E4DA] tabular-nums"
             />
           </label>
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-400">Fade-Out (sn)</span>
+            <span className="text-[#A6A199]">Fade-Out (sn)</span>
             <input
               type="number"
               step={0.05}
@@ -992,7 +992,7 @@ export function TemplateStudioView({
                   }
                 }))
               }
-              className="w-16 rounded border border-[#1F2937] bg-[#0B0E14] px-1.5 py-0.5 text-slate-100 tabular-nums"
+              className="w-16 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-1.5 py-0.5 text-[#E9E4DA] tabular-nums"
             />
           </label>
         </div>
@@ -1000,32 +1000,32 @@ export function TemplateStudioView({
 
       {/* Inline Creation / Duplication / Delete Confirmation Bars */}
       {designModalOpen && (
-        <div className="flex flex-col gap-3 border-b border-[#FF66AA]/40 bg-[#141A29] px-4 py-3 text-xs">
+        <div className="flex flex-col gap-3 border-b border-[#E41B42]/40 bg-[#141A29] px-4 py-3 text-xs">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-[#FF99C8]">
+            <span className="font-semibold text-[#E9E4DA]">
               Tasarım İçe Aktar (SVG / PDF / PNG / Figma URL / CorelDRAW .cdr)
             </span>
             <button
               type="button"
               onClick={() => setDesignModalOpen(false)}
-              className="rounded border border-[#1F2937] p-1 text-slate-400 hover:text-white"
+              className="rounded border border-[rgba(233,228,218,0.08)] p-1 text-[#A6A199] hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <div className="flex flex-col gap-2 rounded-lg border border-[#1F2937] bg-[#0B0E14] p-3">
-              <div className="font-medium text-slate-200">Dosyadan İçe Aktar</div>
-              <p className="text-[11px] text-slate-400">
+            <div className="flex flex-col gap-2 rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
+              <div className="font-medium text-[#E9E4DA]">Dosyadan İçe Aktar</div>
+              <p className="text-[11px] text-[#A6A199]">
                 SVG dosyaları native vektör olarak saklanır ve katman adına göre osu! placeholder&apos;ları otomatik eşlenir. Ham .cdr/.fig dosyaları için dönüştürme rehberi ve gömülü önizleme çıkarılır.
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <label className="flex items-center gap-1.5 text-[11px] text-slate-300">
+                <label className="flex items-center gap-1.5 text-[11px] text-[#A6A199]">
                   <input
                     type="checkbox"
                     checked={flattenSvg}
                     onChange={(e) => setFlattenSvg(e.target.checked)}
-                    className="accent-[#FF66AA]"
+                    className="accent-[#E41B42]"
                   />
                   <span>SVG&apos;yi tek katman olarak ekle</span>
                 </label>
@@ -1033,7 +1033,7 @@ export function TemplateStudioView({
                   type="button"
                   disabled={busyDesignImport}
                   onClick={handleImportDesignFromFile}
-                  className="flex items-center gap-1.5 rounded-md bg-[#FF66AA] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#E55395] disabled:opacity-40"
+                  className="flex items-center gap-1.5 rounded-md bg-[#E41B42] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#C81639] disabled:opacity-40"
                 >
                   {busyDesignImport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileUp className="h-3.5 w-3.5" />}
                   <span>Dosya Seç</span>
@@ -1041,20 +1041,20 @@ export function TemplateStudioView({
               </div>
             </div>
 
-            <div className="flex flex-col gap-2 rounded-lg border border-[#1F2937] bg-[#0B0E14] p-3">
-              <div className="font-medium text-slate-200">Figma Frame URL&apos;den Çek (API)</div>
+            <div className="flex flex-col gap-2 rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3">
+              <div className="font-medium text-[#E9E4DA]">Figma Frame URL&apos;den Çek (API)</div>
               <div className="flex flex-wrap gap-2">
                 <input
                   type="url"
                   value={figmaUrl}
                   onChange={(e) => setFigmaUrl(e.target.value)}
                   placeholder="https://www.figma.com/design/..."
-                  className="min-w-0 flex-1 rounded border border-[#1F2937] bg-[#121722] px-2 py-1 text-xs text-slate-100 focus:border-[#FF66AA] focus:outline-none"
+                  className="min-w-0 flex-1 rounded border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-2 py-1 text-xs text-[#E9E4DA] focus:border-[#E41B42] focus:outline-none"
                 />
                 <select
                   value={figmaPurpose}
                   onChange={(e) => setFigmaPurpose(e.target.value as TemplatePurpose)}
-                  className="rounded border border-[#1F2937] bg-[#121722] px-2 py-1 text-xs text-slate-100"
+                  className="rounded border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-2 py-1 text-xs text-[#E9E4DA]"
                 >
                   <option value="thumbnail">Thumbnail</option>
                   <option value="video_overlay">HUD Overlay</option>
@@ -1066,15 +1066,15 @@ export function TemplateStudioView({
                   value={figmaTokenOnce}
                   onChange={(e) => setFigmaTokenOnce(e.target.value)}
                   placeholder="Tek seferlik token (Ayarlar'da kayıtlıysa boş bırakın)"
-                  className="min-w-0 flex-1 rounded border border-[#1F2937] bg-[#121722] px-2 py-1 font-mono text-[11px] text-slate-100 focus:border-[#FF66AA] focus:outline-none"
+                  className="min-w-0 flex-1 rounded border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-2 py-1 font-mono text-[11px] text-[#E9E4DA] focus:border-[#E41B42] focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={busyDesignImport}
                   onClick={handleImportFigmaUrl}
-                  className="flex items-center gap-1.5 rounded-md border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/25 disabled:opacity-40"
+                  className="flex items-center gap-1.5 rounded-md border border-[rgba(233,228,218,0.14)] bg-[#23292E] px-3 py-1.5 text-xs font-medium text-[#A6A199] hover:bg-[#23292E] disabled:opacity-40"
                 >
-                  {busyDesignImport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  {busyDesignImport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Info className="h-3.5 w-3.5" />}
                   <span>Katmanları Çek</span>
                 </button>
               </div>
@@ -1089,7 +1089,7 @@ export function TemplateStudioView({
             <img
               src={conversionNotice.embeddedPreview.dataUrl}
               alt="Gömülü önizleme"
-              className="h-24 w-40 rounded border border-amber-500/30 bg-[#0B0E14] object-contain"
+              className="h-24 w-40 rounded border border-amber-500/30 bg-[#141619] object-contain"
             />
           )}
           <div className="min-w-0 flex-1 space-y-1">
@@ -1131,27 +1131,27 @@ export function TemplateStudioView({
             value={shareAuthor}
             onChange={(e) => setShareAuthor(e.target.value)}
             placeholder="Yazar"
-            className="w-32 rounded border border-[#1F2937] bg-[#0B0E14] px-2 py-1 text-slate-100"
+            className="w-32 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2 py-1 text-[#E9E4DA]"
           />
           <input
             type="text"
             value={shareVersion}
             onChange={(e) => setShareVersion(e.target.value)}
             placeholder="Sürüm (1.0.0)"
-            className="w-24 rounded border border-[#1F2937] bg-[#0B0E14] px-2 py-1 font-mono text-slate-100"
+            className="w-24 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2 py-1 font-mono text-[#E9E4DA]"
           />
           <input
             type="text"
             value={shareDescription}
             onChange={(e) => setShareDescription(e.target.value)}
             placeholder="Kısa açıklama (opsiyonel)"
-            className="w-56 rounded border border-[#1F2937] bg-[#0B0E14] px-2 py-1 text-slate-100"
+            className="w-56 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2 py-1 text-[#E9E4DA]"
           />
           <button
             type="button"
             disabled={busyBundle}
             onClick={handleExportBundle}
-            className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 font-medium text-white hover:bg-emerald-500 disabled:opacity-40"
+            className="flex items-center gap-1 rounded border border-[rgba(233,228,218,0.16)] bg-[#23292E] px-3 py-1 font-medium text-[#E9E4DA] hover:border-[rgba(233,228,218,0.28)] disabled:opacity-40"
           >
             {busyBundle ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
             <span>.osutpl Kaydet</span>
@@ -1159,7 +1159,7 @@ export function TemplateStudioView({
           <button
             type="button"
             onClick={() => setShareModalOpen(false)}
-            className="rounded border border-[#1F2937] px-2 py-1 text-slate-400 hover:text-white"
+            className="rounded border border-[rgba(233,228,218,0.08)] px-2 py-1 text-[#A6A199] hover:text-white"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -1167,28 +1167,28 @@ export function TemplateStudioView({
       )}
 
       {inspectBundle && (
-        <div className="flex flex-wrap items-start gap-4 border-b border-sky-500/40 bg-[#101829] px-4 py-3 text-xs text-slate-100">
+        <div className="flex flex-wrap items-start gap-4 border-b border-[rgba(233,228,218,0.14)] bg-[#101829] px-4 py-3 text-xs text-[#E9E4DA]">
           {inspectBundle.previewDataUrl && (
             <img
               src={inspectBundle.previewDataUrl}
               alt="Paket önizleme"
-              className="h-24 w-40 rounded border border-[#1F2937] bg-[#0B0E14] object-contain"
+              className="h-24 w-40 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] object-contain"
             />
           )}
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="font-semibold text-sky-300">
+            <div className="font-semibold text-[#A6A199]">
               {inspectBundle.manifest.name}{" "}
-              <span className="font-mono text-[11px] text-slate-400">
+              <span className="font-mono text-[11px] text-[#A6A199]">
                 v{inspectBundle.manifest.version}
               </span>
             </div>
-            <div className="text-[11px] text-slate-300">
+            <div className="text-[11px] text-[#A6A199]">
               Yazar: {inspectBundle.manifest.author || "Bilinmiyor"} ·{" "}
               {Object.keys(inspectBundle.manifest.assets).length} gömülü asset ·{" "}
               {inspectBundle.manifest.purpose === "video_overlay" ? "HUD" : "Thumbnail"}
             </div>
             {inspectBundle.manifest.description && (
-              <p className="text-[11px] text-slate-400">{inspectBundle.manifest.description}</p>
+              <p className="text-[11px] text-[#A6A199]">{inspectBundle.manifest.description}</p>
             )}
             {inspectBundle.conflict && (
               <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-amber-300">
@@ -1204,7 +1204,7 @@ export function TemplateStudioView({
                         type="radio"
                         checked={bundleConflictMode === "clone"}
                         onChange={() => setBundleConflictMode("clone")}
-                        className="accent-[#FF66AA]"
+                        className="accent-[#E41B42]"
                       />
                       <span>Klonla ({inspectBundle.suggestedId})</span>
                     </label>
@@ -1213,7 +1213,7 @@ export function TemplateStudioView({
                         type="radio"
                         checked={bundleConflictMode === "overwrite"}
                         onChange={() => setBundleConflictMode("overwrite")}
-                        className="accent-[#FF66AA]"
+                        className="accent-[#E41B42]"
                       />
                       <span>Üzerine Yaz</span>
                     </label>
@@ -1226,7 +1226,7 @@ export function TemplateStudioView({
                 type="button"
                 disabled={busyBundle}
                 onClick={handleConfirmImportBundle}
-                className="flex items-center gap-1 rounded bg-sky-600 px-3 py-1 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-40"
+                className="flex items-center gap-1 rounded bg-[#E41B42] px-3 py-1 text-xs font-medium text-[#E9E4DA] hover:bg-[#c81639] disabled:opacity-40"
               >
                 {busyBundle ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 <span>İçe Aktar</span>
@@ -1234,7 +1234,7 @@ export function TemplateStudioView({
               <button
                 type="button"
                 onClick={() => setInspectBundle(null)}
-                className="rounded border border-[#1F2937] px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+                className="rounded border border-[rgba(233,228,218,0.08)] px-2.5 py-1 text-xs text-[#A6A199] hover:text-white"
               >
                 İptal
               </button>
@@ -1244,12 +1244,12 @@ export function TemplateStudioView({
       )}
 
       {newModalOpen && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#FF66AA]/40 bg-[#171E2E] px-4 py-2 text-xs">
-          <span className="font-semibold text-[#FF99C8]">Yeni Şablon:</span>
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#E41B42]/40 bg-[#171E2E] px-4 py-2 text-xs">
+          <span className="font-semibold text-[#E9E4DA]">Yeni Şablon:</span>
           <select
             value={newPurpose}
             onChange={(e) => setNewPurpose(e.target.value as TemplatePurpose)}
-            className="rounded border border-[#1F2937] bg-[#0B0E14] px-2 py-1 text-slate-100"
+            className="rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2 py-1 text-[#E9E4DA]"
           >
             <option value="video_overlay">Video HUD Overlay (680×240)</option>
             <option value="thumbnail">YouTube Thumbnail (1280×720)</option>
@@ -1259,12 +1259,12 @@ export function TemplateStudioView({
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Şablon adı (ör. Minimal HUD)"
-            className="w-56 rounded border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1 text-slate-100 focus:border-[#FF66AA] focus:outline-none"
+            className="w-56 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1 text-[#E9E4DA] focus:border-[#E41B42] focus:outline-none"
           />
           <button
             type="button"
             onClick={handleCreateTemplate}
-            className="flex items-center gap-1 rounded bg-[#FF66AA] px-2.5 py-1 font-medium text-white hover:bg-[#E55395]"
+            className="flex items-center gap-1 rounded bg-[#E41B42] px-2.5 py-1 font-medium text-white hover:bg-[#C81639]"
           >
             <Check className="h-3.5 w-3.5" />
             <span>Oluştur</span>
@@ -1272,7 +1272,7 @@ export function TemplateStudioView({
           <button
             type="button"
             onClick={() => setNewModalOpen(false)}
-            className="rounded border border-[#1F2937] px-2 py-1 text-slate-400 hover:text-white"
+            className="rounded border border-[rgba(233,228,218,0.08)] px-2 py-1 text-[#A6A199] hover:text-white"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -1280,19 +1280,19 @@ export function TemplateStudioView({
       )}
 
       {dupModalOpen && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#FF66AA]/40 bg-[#171E2E] px-4 py-2 text-xs">
-          <span className="font-semibold text-[#FF99C8]">Şablonu Kopyala:</span>
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#E41B42]/40 bg-[#171E2E] px-4 py-2 text-xs">
+          <span className="font-semibold text-[#E9E4DA]">Şablonu Kopyala:</span>
           <input
             type="text"
             value={dupName}
             onChange={(e) => setDupName(e.target.value)}
             placeholder="Yeni şablon adı"
-            className="w-64 rounded border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1 text-slate-100 focus:border-[#FF66AA] focus:outline-none"
+            className="w-64 rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1 text-[#E9E4DA] focus:border-[#E41B42] focus:outline-none"
           />
           <button
             type="button"
             onClick={handleDuplicateTemplate}
-            className="flex items-center gap-1 rounded bg-[#FF66AA] px-2.5 py-1 font-medium text-white hover:bg-[#E55395]"
+            className="flex items-center gap-1 rounded bg-[#E41B42] px-2.5 py-1 font-medium text-white hover:bg-[#C81639]"
           >
             <Check className="h-3.5 w-3.5" />
             <span>Kopyala</span>
@@ -1300,7 +1300,7 @@ export function TemplateStudioView({
           <button
             type="button"
             onClick={() => setDupModalOpen(false)}
-            className="rounded border border-[#1F2937] px-2 py-1 text-slate-400 hover:text-white"
+            className="rounded border border-[rgba(233,228,218,0.08)] px-2 py-1 text-[#A6A199] hover:text-white"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -1323,7 +1323,7 @@ export function TemplateStudioView({
             <button
               type="button"
               onClick={() => setDeleteConfirmId(null)}
-              className="rounded border border-[#1F2937] bg-[#0B0E14] px-2.5 py-1 text-slate-300 hover:text-white"
+              className="rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1 text-[#A6A199] hover:text-white"
             >
               İptal
             </button>
@@ -1339,7 +1339,7 @@ export function TemplateStudioView({
               ? "border-red-500/30 bg-red-950/60 text-red-200"
               : statusBanner.tone === "ok"
                 ? "border-emerald-500/30 bg-emerald-950/40 text-emerald-200"
-                : "border-sky-500/30 bg-sky-950/40 text-sky-200"
+                : "border-[rgba(233,228,218,0.14)] bg-[#23292E] text-[#A6A199]"
           }`}
         >
           <span>{statusBanner.text}</span>
@@ -1355,8 +1355,8 @@ export function TemplateStudioView({
 
       {/* Main 3-Column Studio Workspace */}
       {loading || !template ? (
-        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin text-[#FF66AA]" />
+        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-[#A6A199]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#E41B42]" />
           <span>Şablon stüdyosu yükleniyor...</span>
         </div>
       ) : (
@@ -1386,11 +1386,11 @@ export function TemplateStudioView({
             />
 
             {/* Mock Data Stress-Test Switcher */}
-            <section className="border-t border-[#1F2937] bg-[#121722] px-3 py-2.5">
+            <section className="border-t border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-3 py-2.5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <FlaskConical className="h-3.5 w-3.5 text-[#FF66AA]" />
-                  <span className="text-[11px] font-semibold tracking-wider text-slate-300 uppercase">
+                  <FlaskConical className="h-3.5 w-3.5 text-[#E41B42]" />
+                  <span className="text-[11px] font-semibold tracking-wider text-[#A6A199] uppercase">
                     Örnek Veri Stres Testi
                   </span>
                 </div>
@@ -1401,7 +1401,7 @@ export function TemplateStudioView({
                       type="button"
                       title={preset.description}
                       onClick={() => setMockContext((prev) => applyMockPreset(prev, preset))}
-                      className="rounded border border-[#1F2937] bg-[#0B0E14] px-2 py-0.5 text-[11px] text-slate-300 hover:border-[#FF66AA]/60 hover:text-white"
+                      className="rounded border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2 py-0.5 text-[11px] text-[#A6A199] hover:border-[#E41B42]/60 hover:text-white"
                     >
                       {preset.label}
                     </button>
@@ -1412,7 +1412,7 @@ export function TemplateStudioView({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
                 {/* Username short vs very long */}
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500">Nick:</span>
+                  <span className="text-[#6F6B64]">Nick:</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -1423,8 +1423,8 @@ export function TemplateStudioView({
                     }
                     className={`rounded px-1.5 py-0.5 ${
                       mockContext.player.username === MOCK_USERNAMES.short
-                        ? "bg-[#FF66AA] text-white"
-                        : "bg-[#0B0E14] text-slate-300 hover:bg-[#1C2436]"
+                        ? "bg-[#E41B42] text-white"
+                        : "bg-[#141619] text-[#A6A199] hover:bg-[#1C2436]"
                     }`}
                   >
                     Kısa
@@ -1439,8 +1439,8 @@ export function TemplateStudioView({
                     }
                     className={`rounded px-1.5 py-0.5 ${
                       isLongUsername
-                        ? "bg-[#FF66AA] text-white"
-                        : "bg-[#0B0E14] text-slate-300 hover:bg-[#1C2436]"
+                        ? "bg-[#E41B42] text-white"
+                        : "bg-[#141619] text-[#A6A199] hover:bg-[#1C2436]"
                     }`}
                   >
                     Çok Uzun
@@ -1449,7 +1449,7 @@ export function TemplateStudioView({
 
                 {/* Country flag */}
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500">Bayrak:</span>
+                  <span className="text-[#6F6B64]">Bayrak:</span>
                   {MOCK_COUNTRIES.map((code) => (
                     <button
                       key={code}
@@ -1462,8 +1462,8 @@ export function TemplateStudioView({
                       }
                       className={`rounded px-1.5 py-0.5 font-mono ${
                         mockContext.player.countryCode === code
-                          ? "bg-[#FF66AA] text-white"
-                          : "bg-[#0B0E14] text-slate-300 hover:bg-[#1C2436]"
+                          ? "bg-[#E41B42] text-white"
+                          : "bg-[#141619] text-[#A6A199] hover:bg-[#1C2436]"
                       }`}
                     >
                       {code}
@@ -1473,7 +1473,7 @@ export function TemplateStudioView({
 
                 {/* Mod combos */}
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500">Mod:</span>
+                  <span className="text-[#6F6B64]">Mod:</span>
                   {MOCK_MOD_COMBOS.map((combo) => {
                     const active =
                       mockContext.score.mods.join(",") === combo.mods.join(",");
@@ -1489,8 +1489,8 @@ export function TemplateStudioView({
                         }
                         className={`rounded px-1.5 py-0.5 font-mono ${
                           active
-                            ? "bg-[#FF66AA] text-white"
-                            : "bg-[#0B0E14] text-slate-300 hover:bg-[#1C2436]"
+                            ? "bg-[#E41B42] text-white"
+                            : "bg-[#141619] text-[#A6A199] hover:bg-[#1C2436]"
                         }`}
                       >
                         {combo.label}
@@ -1501,7 +1501,7 @@ export function TemplateStudioView({
 
                 {/* Grades */}
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500">Grade:</span>
+                  <span className="text-[#6F6B64]">Grade:</span>
                   {MOCK_GRADES.map((grade: OsuGrade) => (
                     <button
                       key={grade}
@@ -1514,8 +1514,8 @@ export function TemplateStudioView({
                       }
                       className={`rounded px-1.5 py-0.5 font-mono ${
                         mockContext.score.grade === grade
-                          ? "bg-[#FF66AA] text-white"
-                          : "bg-[#0B0E14] text-slate-300 hover:bg-[#1C2436]"
+                          ? "bg-[#E41B42] text-white"
+                          : "bg-[#141619] text-[#A6A199] hover:bg-[#1C2436]"
                       }`}
                     >
                       {grade}
@@ -1525,7 +1525,7 @@ export function TemplateStudioView({
 
                 {/* Custom message */}
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500">Mesaj:</span>
+                  <span className="text-[#6F6B64]">Mesaj:</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -1536,8 +1536,8 @@ export function TemplateStudioView({
                     }
                     className={`rounded px-1.5 py-0.5 ${
                       mockContext.custom.message === ""
-                        ? "bg-[#FF66AA] text-white"
-                        : "bg-[#0B0E14] text-slate-300 hover:bg-[#1C2436]"
+                        ? "bg-[#E41B42] text-white"
+                        : "bg-[#141619] text-[#A6A199] hover:bg-[#1C2436]"
                     }`}
                   >
                     Boş
@@ -1552,8 +1552,8 @@ export function TemplateStudioView({
                     }
                     className={`rounded px-1.5 py-0.5 ${
                       isLongMessage
-                        ? "bg-[#FF66AA] text-white"
-                        : "bg-[#0B0E14] text-slate-300 hover:bg-[#1C2436]"
+                        ? "bg-[#E41B42] text-white"
+                        : "bg-[#141619] text-[#A6A199] hover:bg-[#1C2436]"
                     }`}
                   >
                     Uzun Mesaj

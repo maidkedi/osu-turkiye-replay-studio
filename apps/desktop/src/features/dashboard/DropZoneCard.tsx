@@ -60,7 +60,7 @@ export function DropZoneCard({
 
     const resolvedPath = window.osuStudio.getPathForFile(file);
     if (!resolvedPath) {
-      setDropError("Dosya yolu alınamadı. Seçici ile tekrar deneyin.");
+      setDropError("Dosya yolu alınamadı. Seçici ile tekrar deneyin");
       return;
     }
 
@@ -93,58 +93,51 @@ export function DropZoneCard({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={[
-        "group relative flex flex-col justify-between rounded-xl border p-3.5 transition-colors",
+        "flex flex-col justify-between rounded-xl border p-3 transition-colors duration-150",
         dragging
-          ? "border-[#FF66AA] bg-[#FF66AA]/10"
+          ? "border-[#E41B42] bg-[#E41B42]/5"
           : hasFile
-            ? "border-[#FF66AA]/40 bg-[#121722]"
-            : "border-[#1F2937] bg-[#121722] hover:border-[#374151]"
+            ? "border-[rgba(233,228,218,0.16)] bg-[#1B1F23]"
+            : "border-[rgba(233,228,218,0.08)] bg-[#1B1F23] hover:border-[rgba(233,228,218,0.16)]"
       ].join(" ")}
     >
       <div>
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <span
               className={[
-                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border",
-                hasFile
-                  ? "border-[#FF66AA]/40 bg-[#FF66AA]/15 text-[#FF66AA]"
-                  : "border-[#1F2937] bg-[#0B0E14] text-slate-400"
+                "flex h-4 w-4 shrink-0 items-center justify-center",
+                hasFile ? "text-[#E9E4DA]" : "text-[#6F6B64]"
               ].join(" ")}
             >
               {icon}
             </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate text-xs font-semibold text-slate-100">{title}</span>
-                <span className="rounded bg-[#0B0E14] px-1.5 py-0.5 font-mono text-[10px] text-slate-400 border border-[#1F2937]">
-                  {extensionLabel}
-                </span>
-              </div>
-              <span className="text-[11px] text-slate-500">
-                {required ? "Zorunlu" : "Opsiyonel"}
-              </span>
-            </div>
+            <span className="truncate text-[13px] font-medium text-[#E9E4DA]">{title}</span>
+            <span className="font-mono text-[11px] text-[#6F6B64]">{extensionLabel}</span>
+            {required && !hasFile && (
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E41B42]" title="Zorunlu" />
+            )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {hasFile && onClear && (
               <button
                 type="button"
                 onClick={onClear}
                 title="Temizle"
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#1F2937] bg-[#0B0E14] text-slate-400 transition-colors hover:border-rose-500/40 hover:text-rose-400"
+                aria-label={`${title} temizle`}
+                className="studio-btn-ghost h-7 w-7 p-0 hover:text-[#E5484D]"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>
             )}
             <button
               type="button"
               onClick={() => void handleBrowse()}
               disabled={busy}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#1F2937] bg-[#0B0E14] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-[#FF66AA]/50 hover:text-white disabled:opacity-50"
+              className="studio-btn-secondary h-7 px-2.5 text-xs"
             >
-              <FolderOpen className="h-3.5 w-3.5 text-[#FF66AA]" />
+              <FolderOpen className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
               Seç
             </button>
           </div>
@@ -155,39 +148,49 @@ export function DropZoneCard({
           onClick={() => void handleBrowse()}
           disabled={busy}
           className={[
-            "flex w-full items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-left transition-colors",
+            "flex w-full items-center gap-2.5 rounded-lg border border-dashed px-3 py-2 text-left transition-colors duration-150",
             dragging
-              ? "border-[#FF66AA] bg-[#FF66AA]/10 text-white"
+              ? "border-[#E41B42] bg-[#E41B42]/10 text-[#E9E4DA]"
               : hasFile
-                ? "border-[#1F2937] bg-[#0B0E14]/90 text-slate-200 hover:border-[#374151]"
-                : "border-[#1F2937] bg-[#0B0E14]/60 text-slate-500 hover:border-[#374151] hover:text-slate-300"
+                ? "border-[rgba(233,228,218,0.12)] bg-[#141619] text-[#E9E4DA] hover:border-[rgba(233,228,218,0.2)]"
+                : "border-[rgba(233,228,218,0.10)] bg-[#141619] text-[#6F6B64] hover:border-[rgba(233,228,218,0.18)] hover:text-[#A6A199]"
           ].join(" ")}
         >
-          <Upload className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+          <Upload className="h-3.5 w-3.5 shrink-0 text-[#6F6B64]" strokeWidth={1.5} />
           <div className="min-w-0 flex-1">
             {hasFile ? (
               <>
-                <div className="truncate text-xs font-medium text-slate-100" title={filePath ?? undefined}>
+                <div
+                  className="truncate text-xs font-medium text-[#E9E4DA]"
+                  title={filePath ?? undefined}
+                >
                   {getBaseName(filePath)}
                 </div>
-                <div className="truncate font-mono text-[10px] text-slate-500" title={filePath ?? undefined}>
+                <div
+                  className="truncate font-mono text-[10px] text-[#6F6B64]"
+                  title={filePath ?? undefined}
+                >
                   {filePath}
                 </div>
               </>
             ) : (
               <div className="truncate text-xs">
-                {dragging ? "Dosyayı buraya bırakın..." : placeholder}
+                {dragging ? "Dosyayı bırakın" : placeholder}
               </div>
             )}
           </div>
         </button>
 
         {dropError && (
-          <p className="mt-1.5 text-[11px] font-medium text-rose-400">{dropError}</p>
+          <p className="mt-1.5 text-[11px] font-medium text-[#E5484D]">{dropError}</p>
         )}
       </div>
 
-      {footer && <div className="mt-2.5 pt-2.5 border-t border-[#1F2937]/80">{footer}</div>}
+      {footer && (
+        <div className="mt-2.5 border-t border-[rgba(233,228,218,0.08)] pt-2.5">
+          {footer}
+        </div>
+      )}
     </div>
   );
 }
