@@ -174,7 +174,9 @@ export async function executeVersusRenderJob(
   await mkdir(tempOutputDir, { recursive: true });
 
   const slots = getVersusVideoSlots(req.resolution);
-  const nvencAvailable = settings.preferredEncoder !== "libx264";
+  const nvencAvailable =
+    settings.preferredEncoder === "h264_nvenc" ||
+    (settings.preferredEncoder === "auto" && process.platform === "win32");
 
   const [leftPatched, rightPatched] = await Promise.all([
     createPatchedDanserConfig({

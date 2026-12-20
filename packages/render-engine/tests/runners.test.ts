@@ -3,7 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import fs from "node:fs/promises";
 
-import { buildDanserCliArgs, parseDanserProgressLine } from "../src/danser-runner.js";
+import { buildDanserCliArgs, buildDanserEnv, parseDanserProgressLine } from "../src/danser-runner.js";
 import { computeOverlayPosition, buildFfmpegOverlayArgs, parseFfmpegProgressChunk } from "../src/ffmpeg-compositor.js";
 import { probeVideoInfo } from "../src/timing.js";
 
@@ -50,6 +50,27 @@ describe("buildDanserCliArgs", () => {
     });
 
     expect(args[args.length - 1]).toBe("-custom-flag");
+  });
+});
+
+describe("buildDanserEnv", () => {
+  it("prepends ffmpegDir to PATH and danserDir to LD_LIBRARY_PATH on Linux", () => {
+    const env = buildDanserEnv(
+      "/opt/ffmpeg",
+      "/home/user/.local/share/OsuTurkiyeReplayStudio/workspace/danser-runtime",
+      "linux",
+      { PATH: "/usr/bin", LD_LIBRARY_PATH: "/usr/lib" }
+    );
+
+    expect(env.PATH).toBe("/opt/ffmpeg:/usr/bin");
+    expect(env.LD_LIBRARY_PATH).toBe(
+      "/home/user/.local/share/OsuTurkiyeReplayStudio/workspace/danser-runtime:/usr/lib"
+    );
+  });
+
+  it("sets LD_LIBRARY_PATH cleanly when previously unset on Linux", () => {
+    const env = buildDanserEnv("/opt/ffmpeg", "/opt/danser", "linux", { PATH: "/usr/bin" });
+    expect(env.LD_LIBRARY_PATH).toBe("/opt/danser");
   });
 });
 

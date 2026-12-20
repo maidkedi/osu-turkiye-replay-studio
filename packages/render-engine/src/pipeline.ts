@@ -136,7 +136,9 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
     skinName: preparedSkin.skinName,
     tempOutputDir,
     platformProfile: req.platformProfile,
-    nvencAvailable: settings.preferredEncoder !== "libx264",
+    nvencAvailable:
+      settings.preferredEncoder === "h264_nvenc" ||
+      (settings.preferredEncoder === "auto" && process.platform === "win32"),
     resolutionOverride: req.resolutionOverride,
     danserOverrides: req.danserOverrides
   });

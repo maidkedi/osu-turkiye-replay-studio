@@ -1,0 +1,165 @@
+name: Build & Release Linux x64
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag to attach Linux artifacts to"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "10"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install Linux runtime deps for Electron & smoke verification
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb \
+            libnss3 \
+            libatk1.0-0 \
+            libatk-bridge2.0-0 \
+            libcups2 \
+            libdrm2 \
+            libxkbcommon0 \
+            libxcomposite1 \
+            libxdamage1 \
+            libxfixes3 \
+            libxrandr2 \
+            libgbm1 \
+            libgtk-3-0 \
+            libgl1 \
+            xz-utils \
+            unzip
+          sudo apt-get install -y --no-install-recommends libasound2t64 || \
+            sudo apt-get install -y --no-install-recommends libasound2
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm -r test
+
+      - name: Build Linux x64 AppImage & tar.gz
+        run: pnpm package:linux
+
+      - name: Verify bundled Linux binaries (ffmpeg, ffprobe, danser-cli + libbass)
+        run: |
+          set -euo pipefail
+          UNPACKED="$GITHUB_WORKSPACE/release/linux-unpacked"
+          FFMPEG="$UNPACKED/resources/runtime/bin/ffmpeg/ffmpeg"
+          FFPROBE="$UNPACKED/resources/runtime/bin/ffmpeg/ffprobe"
+          DANSER_DIR="$UNPACKED/resources/runtime/bin/danser"
+          DANSER="$DANSER_DIR/danser-cli"
+
+          "$FFMPEG" -version | head -n 2
+          "$FFPROBE" -version | head -n 2
+
+          echo "--- ldd danser-cli ---"
+          LDD_OUT="$(LD_LIBRARY_PATH="$DANSER_DIR" ldd "$DANSER" || true)"
+          echo "$LDD_OUT"
+          if echo "$LDD_OUT" | grep -q "not found"; then
+            echo "ERROR: Missing shared library for danser-cli" >&2
+            exit 1
+          fi
+
+          echo "--- danser-cli -h ---"
+          LD_LIBRARY_PATH="$DANSER_DIR" "$DANSER" -h 2>&1 | head -n 20 || true
+
+      - name: Run real packaged Linux Electron smoke test from /tmp
+        run: |
+          set -euo pipefail
+          OUT_JSON="/tmp/linux-smoke.json"
+          rm -f "$OUT_JSON"
+          (
+            cd /tmp
+            OSU_STUDIO_SMOKE_TEST=1 OSU_STUDIO_SMOKE_OUT="$OUT_JSON" \
+              xvfb-run -a "$GITHUB_WORKSPACE/release/linux-unpacked/OsuReplayStudio" --no-sandbox
+          )
+          cat "$OUT_JSON"
+          node -e '
+            const fs = require("node:fs");
+            const p = JSON.parse(fs.readFileSync("/tmp/linux-smoke.json", "utf8"));
+            if (!p.ok) throw new Error("smoke ok !== true");
+            if (!p.nodeRequireUndefined) throw new Error("window.require exposed");
+            if (!p.bootstrapOk) throw new Error("bootstrapOk !== true");
+            if (p.ppEngine !== "rosu-pp-202607") throw new Error("unexpected ppEngine: " + p.ppEngine);
+            if (!(p.resolvedPp > 0)) throw new Error("invalid resolvedPp: " + p.resolvedPp);
+            if (!p.previewHasAlpha) throw new Error("HUD preview missing alpha");
+            if (!p.thumbnailIsWebp) throw new Error("thumbnail is not webp");
+            const r = p.runtime || {};
+            if (!r.isPackaged) throw new Error("isPackaged !== true");
+            if (r.platform !== "linux") throw new Error("platform !== linux: " + r.platform);
+            if (!String(r.dataRoot || "").includes("OsuTurkiyeReplayStudio")) {
+              throw new Error("unexpected dataRoot: " + r.dataRoot);
+            }
+            if (!r.danserExists) throw new Error("danserExists !== true: " + r.danserBinPath);
+            if (!String(r.danserBinPath || "").includes("danser-runtime")) {
+              throw new Error("danserBinPath not in writable danser-runtime: " + r.danserBinPath);
+            }
+            if (!r.ffmpegExists || !r.ffprobeExists || !r.renderConfigExists) {
+              throw new Error("missing runtime asset: " + JSON.stringify(r));
+            }
+            console.log("LINUX_SMOKE_VERIFIED", JSON.stringify({
+              dataRoot: r.dataRoot,
+              danserBinPath: r.danserBinPath,
+              ppEngine: p.ppEngine,
+              resolvedPp: p.resolvedPp,
+              templateCount: p.templateCount
+            }));
+          '
+
+      - name: Verify AppImage extract and tar.gz contents
+        run: |
+          set -euo pipefail
+          APPIMG="$(ls "$GITHUB_WORKSPACE"/release/OsuTurkiyeReplayStudio-*-linux-x86_64.AppImage | head -n 1)"
+          TARGZ="$(ls "$GITHUB_WORKSPACE"/release/OsuTurkiyeReplayStudio-*-linux-x64.tar.gz | head -n 1)"
+          ls -lh "$APPIMG" "$TARGZ"
+
+          mkdir -p /tmp/appimg-check
+          (cd /tmp/appimg-check && "$APPIMG" --appimage-extract > /dev/null)
+          test -f /tmp/appimg-check/squashfs-root/OsuReplayStudio
+          test -f /tmp/appimg-check/squashfs-root/run.sh
+          rm -rf /tmp/appimg-check
+
+          TAR_LIST="$(tar -tzf "$TARGZ")"
+          echo "$TAR_LIST" | grep -q '/run\.sh$'
+          echo "$TAR_LIST" | grep -q '/OsuReplayStudio$'
+          echo "$TAR_LIST" | grep -q '/resources/runtime/bin/danser/danser-cli$'
+          echo "$TAR_LIST" | grep -q '/resources/runtime/bin/ffmpeg/ffmpeg$'
+          echo "$TAR_LIST" | grep -q '/resources/runtime/rosu-pp-202607/rosu_pp_202607\.wasm$'
+          echo "ARCHIVE_CHECKS_OK"
+
+      - name: Upload Linux artifacts to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v1.0.0' }}
+        run: |
+          set -euo pipefail
+          APPIMG="$(ls "$GITHUB_WORKSPACE"/release/OsuTurkiyeReplayStudio-*-linux-x86_64.AppImage | head -n 1)"
+          TARGZ="$(ls "$GITHUB_WORKSPACE"/release/OsuTurkiyeReplayStudio-*-linux-x64.tar.gz | head -n 1)"
+          gh release upload "$RELEASE_TAG" "$APPIMG" "$TARGZ" --clobber
+          echo "Uploaded to release $RELEASE_TAG:"
+          ls -lh "$APPIMG" "$TARGZ"
