@@ -1,0 +1,39 @@
+{
+  "name": "osu-replay-renderer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bootstrap": "tsx scripts/bootstrap-deps.ts",
+    "import:figma": "tsx scripts/import-figma.ts",
+    "thumb": "tsx scripts/make-thumbnail.ts",
+    "dev:desktop": "pnpm --filter @osu-render/desktop dev",
+    "dev:worker": "pnpm --filter @osu-render/worker dev",
+    "build:desktop": "pnpm --filter @osu-render/desktop build",
+    "build:worker": "pnpm --filter @osu-render/worker build",
+    "package:win": "tsx scripts/package-win.ts",
+    "package:setup": "tsx scripts/package-win.ts --setup",
+    "worker": "pnpm --filter @osu-render/worker start --",
+    "typecheck": "pnpm -r typecheck && tsc -p tsconfig.root.json --noEmit",
+    "test": "pnpm -r test && vitest run tests/core-e2e tests/e2e",
+    "test:e2e": "vitest run tests/e2e"
+  },
+  "dependencies": {
+    "@osu-render/composer": "workspace:*",
+    "@osu-render/contracts": "workspace:*",
+    "@osu-render/osu-data": "workspace:*",
+    "@osu-render/render-engine": "workspace:*",
+    "adm-zip": "^0.6.1",
+    "flag-icons": "7.2.3",
+    "sharp": "^0.35.6",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.7",
+    "@types/node": "^22.13.0",
+    "electron-builder": "^26.18.0",
+    "tsx": "^4.23.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  }
+}

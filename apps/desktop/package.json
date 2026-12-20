@@ -1,0 +1,46 @@
+{
+  "name": "@osu-render/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist-electron/main.mjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "build:electron": "node electron/build-electron.mjs",
+    "build": "vite build && pnpm run build:electron",
+    "dev": "concurrently -k -n vite,electron \"vite --port 5173 --strictPort\" \"wait-on http://127.0.0.1:5173 && pnpm run build:electron && node electron/dev-electron.mjs\"",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@osu-render/composer": "workspace:*",
+    "@osu-render/contracts": "workspace:*",
+    "@osu-render/osu-data": "workspace:*",
+    "@osu-render/render-engine": "workspace:*",
+    "@tailwindcss/vite": "^4.0.9",
+    "adm-zip": "^0.6.1",
+    "flag-icons": "7.2.3",
+    "fzstd": "^0.1.1",
+    "kiwi-schema": "^0.5.0",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.0.9",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.7",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^35.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.0",
+    "wait-on": "^8.0.2"
+  }
+}

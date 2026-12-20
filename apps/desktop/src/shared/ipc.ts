@@ -1,0 +1,345 @@
+import type {
+  AppSettings,
+  BootstrapStatus,
+  PlatformProfile,
+  PpRulesetMode,
+  RenderContext,
+  RenderJobStage,
+  RenderManifest,
+  Template,
+  TemplateBundleManifest,
+  TemplateLayer,
+  TemplatePurpose,
+  VersusAudioMode,
+  VersusBackgroundPreset,
+  VersusRenderContext,
+  VersusResolution,
+  VersusStatsSource
+} from "@osu-render/contracts";
+
+export interface TimingOverrides {
+  fadeInStart: number;
+  resultsBeforeEndOffset: number;
+  fadeInDuration: number;
+  fadeOutDuration: number;
+  showResultsScreen: boolean;
+}
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  purpose: TemplatePurpose;
+  filePath: string;
+  canvas: { width: number; height: number };
+  layerCount: number;
+  builtIn: boolean;
+}
+
+export interface ComposerPreviewRequest {
+  template: Template;
+  context: RenderContext;
+  videoResolution?: { width: number; height: number };
+  format?: "png" | "webp";
+}
+
+export interface ComposerPreviewResult {
+  dataUrl: string;
+  width: number;
+  height: number;
+  hasAlpha: boolean;
+  renderTimeMs: number;
+}
+
+export interface ComposerExportRequest {
+  template: Template;
+  context: RenderContext;
+  outputPath?: string;
+  format?: "png" | "webp" | "jpeg";
+  videoResolution?: { width: number; height: number };
+}
+
+export interface ComposerExportResult {
+  filePath: string;
+  width: number;
+  height: number;
+  bytes: number;
+}
+
+export interface ResolveReplayRequest {
+  requestId?: string;
+  replayPath: string;
+  oszPath?: string | null;
+  osuFilePath?: string | null;
+  skinPath?: string | null;
+  customMessage?: string;
+  profileOverride?: string | null;
+  ppRulesetMode?: PpRulesetMode;
+}
+
+export interface ResolveReplayProgressEvent {
+  requestId: string;
+  stage: string;
+  message: string;
+}
+
+export interface ResolveReplayResult {
+  context: RenderContext;
+  extractedOsuPath: string | null;
+  beatmapFound?: boolean;
+  warnings: string[];
+}
+
+export interface ResolveProfileRequest {
+  query: string;
+}
+
+export type AssetCategory = "mods" | "grades" | "fonts" | "frames";
+
+export interface AssetItem {
+  name: string;
+  stem: string;
+  category: AssetCategory;
+  filePath: string;
+  assetUrl: string;
+  sizeBytes: number;
+  updatedAt: string;
+}
+
+export interface EnqueueJobPayload {
+  replayPath: string;
+  oszPath?: string | null;
+  osuFilePath?: string | null;
+  skinPath?: string | null;
+  customMessage: string;
+  profileOverride?: string | null;
+  ppRulesetMode?: PpRulesetMode;
+  contextOverride: RenderContext;
+  hudTemplateId: string;
+  thumbnailTemplateId: string;
+  timing: TimingOverrides;
+  platformProfile?: PlatformProfile;
+  danserOverrides?: Record<string, unknown>;
+  outputDir?: string;
+  slug?: string;
+}
+
+export interface VersusPreviewRequest {
+  kind: "overlay" | "thumbnail";
+  context: VersusRenderContext;
+  format?: "png" | "webp";
+}
+
+export interface VersusExportThumbnailRequest {
+  context: VersusRenderContext;
+  outputPath?: string;
+}
+
+export interface EnqueueVersusJobPayload {
+  leftReplayPath: string;
+  rightReplayPath: string;
+  leftSkinPath?: string | null;
+  rightSkinPath?: string | null;
+  osuFilePath?: string | null;
+  audioMode: VersusAudioMode;
+  statsSource: VersusStatsSource;
+  backgroundPreset: VersusBackgroundPreset;
+  customBackgroundPath?: string | null;
+  resolution: VersusResolution;
+  ppRulesetMode?: PpRulesetMode;
+  platformProfile?: PlatformProfile;
+  danserOverrides?: Record<string, unknown>;
+  outputDir?: string;
+  slug?: string;
+  contextOverride: VersusRenderContext;
+}
+
+export interface JobLogEntry {
+  jobId: string;
+  timestamp: string;
+  level: "info" | "warn" | "error";
+  stage: RenderJobStage;
+  text: string;
+}
+
+export interface JobRecord {
+  jobId: string;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  status: RenderJobStage;
+  percent: number;
+  stagePercent: number;
+  message: string;
+  replayPath: string;
+  skinPath: string | null;
+  customMessage: string;
+  playerName: string;
+  beatmapTitle: string;
+  outputDir: string;
+  manifest: RenderManifest | null;
+  error: string | null;
+  logs: JobLogEntry[];
+  mode?: "solo" | "versus";
+}
+
+export interface DialogFileFilter {
+  name: string;
+  extensions: string[];
+}
+
+export interface TemplateBundleExportRequest {
+  template: Template;
+  context?: RenderContext;
+  author?: string;
+  version?: string;
+  description?: string;
+}
+
+export interface TemplateBundleExportResult {
+  filePath: string;
+  bytes: number;
+  assetCount: number;
+  manifest: TemplateBundleManifest;
+}
+
+export interface TemplateBundleInspectResult {
+  bundlePath: string;
+  manifest: TemplateBundleManifest;
+  template: Template;
+  previewDataUrl: string | null;
+  conflict: boolean;
+  isBuiltInConflict: boolean;
+  suggestedId: string;
+}
+
+export interface TemplateBundleImportRequest {
+  bundlePath: string;
+  conflictMode?: "clone" | "overwrite";
+  targetId?: string;
+}
+
+export interface TemplateBundleImportResult {
+  template: Template;
+  manifest: TemplateBundleManifest;
+  filePath: string;
+  importedAssets: number;
+  clonedFromConflict: boolean;
+}
+
+export type StudioDesignImportResult =
+  | {
+      status: "imported";
+      kind: "svg" | "raster" | "pdf" | "cdr" | "fig";
+      layers: TemplateLayer[];
+      suggestedCanvas?: { width: number; height: number };
+      mappedSlots: number;
+      warnings: string[];
+    }
+  | {
+      status: "needs_conversion";
+      format: "cdr" | "fig" | "pdf";
+      title: string;
+      message: string;
+      steps: string[];
+      embeddedPreview?: {
+        extension: ".png" | ".svg";
+        dataUrl: string;
+        filePath: string;
+      } | null;
+    };
+
+export interface StudioFigmaImportRequest {
+  url: string;
+  accessToken?: string;
+  purpose: TemplatePurpose;
+}
+
+export interface StudioFigmaImportResult {
+  template: Template;
+  mappedSlots: number;
+  exportedSvgs: number;
+  warnings: string[];
+}
+
+export interface OsuStudioApi {
+  getPathForFile: (file: File) => string;
+  bootstrap: {
+    getStatus(): Promise<BootstrapStatus | null>;
+    runVerify(): Promise<BootstrapStatus>;
+    testNvenc(): Promise<{ ok: boolean; message: string; encoder: string }>;
+  };
+  osu: {
+    resolveReplay(req: ResolveReplayRequest): Promise<ResolveReplayResult>;
+    cancelResolve(requestId: string): Promise<{ ok: boolean }>;
+    onResolveProgress(listener: (event: ResolveReplayProgressEvent) => void): () => void;
+    resolveProfile(req: ResolveProfileRequest): Promise<RenderContext["player"]>;
+    listSkins(): Promise<string[]>;
+  };
+  composer: {
+    renderPreview(req: ComposerPreviewRequest): Promise<ComposerPreviewResult>;
+    exportImage(req: ComposerExportRequest): Promise<ComposerExportResult>;
+    renderVersusPreview(req: VersusPreviewRequest): Promise<ComposerPreviewResult>;
+    exportVersusThumbnail(req: VersusExportThumbnailRequest): Promise<ComposerExportResult>;
+  };
+  templates: {
+    list(): Promise<TemplateSummary[]>;
+    get(id: string): Promise<Template>;
+    save(template: Template): Promise<TemplateSummary>;
+    duplicate(id: string, newId: string, newName: string): Promise<TemplateSummary>;
+    delete(id: string): Promise<{ ok: boolean }>;
+    importJson(filePath?: string): Promise<Template | null>;
+    exportJson(template: Template): Promise<{ filePath: string } | null>;
+    exportBundle(req: TemplateBundleExportRequest): Promise<TemplateBundleExportResult | null>;
+    inspectBundle(bundlePath?: string): Promise<TemplateBundleInspectResult | null>;
+    importBundle(req: TemplateBundleImportRequest): Promise<TemplateBundleImportResult>;
+  };
+  studio: {
+    importDesignFile(options?: {
+      filePath?: string;
+      baseZIndex?: number;
+      existingLayerIds?: readonly string[];
+      flattenSvg?: boolean;
+    }): Promise<StudioDesignImportResult | null>;
+    importEmbeddedPreview(options: {
+      sourceFilePath: string;
+      zIndex: number;
+      existingLayerIds?: readonly string[];
+    }): Promise<TemplateLayer>;
+    importFigmaUrl(req: StudioFigmaImportRequest): Promise<StudioFigmaImportResult>;
+  };
+  assets: {
+    list(category: AssetCategory): Promise<AssetItem[]>;
+    importFile(category: AssetCategory, sourcePath?: string, targetName?: string): Promise<AssetItem | null>;
+    deleteFile(category: AssetCategory, name: string): Promise<{ ok: boolean }>;
+    importCustomPng(sourcePath?: string): Promise<{ relativePath: string; filePath: string; assetUrl: string } | null>;
+    getPreviewUrl(filePath: string): Promise<string | null>;
+  };
+  jobs: {
+    list(): Promise<JobRecord[]>;
+    enqueue(payload: EnqueueJobPayload): Promise<JobRecord>;
+    enqueueVersus(payload: EnqueueVersusJobPayload): Promise<JobRecord>;
+    cancel(jobId: string): Promise<{ ok: boolean }>;
+    clearFinished(): Promise<{ ok: boolean }>;
+    openOutputDir(dirPath?: string): Promise<{ ok: boolean }>;
+    onUpdate(listener: (job: JobRecord) => void): () => void;
+    onLog(listener: (entry: JobLogEntry) => void): () => void;
+  };
+  settings: {
+    get(): Promise<AppSettings>;
+    save(settings: AppSettings): Promise<AppSettings>;
+  };
+  danser: {
+    getBaseConfig(): Promise<Record<string, unknown>>;
+  };
+  dialog: {
+    openFile(options: { title?: string; filters?: DialogFileFilter[]; defaultPath?: string }): Promise<string | null>;
+    openDirectory(options?: { title?: string; defaultPath?: string }): Promise<string | null>;
+    saveFile(options: { title?: string; defaultPath?: string; filters?: DialogFileFilter[] }): Promise<string | null>;
+  };
+}
+
+declare global {
+  interface Window {
+    osuStudio: OsuStudioApi;
+  }
+}

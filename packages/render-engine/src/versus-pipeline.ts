@@ -1,0 +1,374 @@
+import { EventEmitter } from "node:events";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import {
+  AppSettingsSchema,
+  RenderJobProgressSchema,
+  RenderManifestSchema,
+  VersusRenderJobRequestSchema,
+  type AppSettings,
+  type RenderJobProgress,
+  type RenderManifest,
+  type VersusRenderContext,
+  type VersusRenderJobRequest
+} from "@osu-render/contracts";
+import {
+  buildRenderContext,
+  formatReplayDateDDMMYYYY
+} from "@osu-render/osu-data";
+import {
+  composeVersusOverlay,
+  composeVersusThumbnail,
+  getVersusVideoSlots
+} from "@osu-render/composer";
+import { resolveSkinSelection } from "./osk-manager.js";
+import { createPatchedDanserConfig } from "./config-patcher.js";
+import { runDanserPass1 } from "./danser-runner.js";
+import { computeOverlayTiming, probeVideoInfo } from "./timing.js";
+import { runFfmpegVersusPass } from "./ffmpeg-versus-compositor.js";
+
+export interface ExecuteVersusRenderJobOptions {
+  request: VersusRenderJobRequest;
+  settings: AppSettings;
+  assetsRoot: string;
+  signal?: AbortSignal;
+  emitter?: EventEmitter;
+  leftRawVideoOverridePath?: string;
+  rightRawVideoOverridePath?: string;
+  contextOverride?: VersusRenderContext;
+}
+
+function slugifyVersus(leftUser: string, rightUser: string, title: string, explicitSlug?: string): string {
+  if (explicitSlug && explicitSlug.trim().length > 0) {
+    const clean = explicitSlug.trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+    return clean.length > 0 ? clean : "versus_render";
+  }
+  const raw = `${leftUser}_vs_${rightUser}_${title}`.toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 64);
+  return raw.length > 0 ? raw : "versus_render";
+}
+
+async function readFallbackSkin(renderConfigPath: string): Promise<string> {
+  try {
+    const raw = await readFile(renderConfigPath, "utf-8");
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const skin = parsed.Skin;
+    if (skin && typeof skin === "object") {
+      const cur = (skin as Record<string, unknown>).CurrentSkin;
+      if (typeof cur === "string" && cur.trim().length > 0) {
+        return cur.trim();
+      }
+    }
+  } catch {
+    // fallback to default
+  }
+  return "default";
+}
+
+export async function executeVersusRenderJob(
+  options: ExecuteVersusRenderJobOptions
+): Promise<RenderManifest> {
+  const startedAtMs = Date.now();
+  const req = VersusRenderJobRequestSchema.parse(options.request);
+  const settings = AppSettingsSchema.parse(options.settings);
+
+  const emitStage = (
+    stage: RenderJobProgress["stage"],
+    stagePercent: number,
+    overallPercent: number,
+    message: string
+  ): void => {
+    if (!options.emitter) return;
+    options.emitter.emit(
+      "job-progress",
+      RenderJobProgressSchema.parse({
+        jobId: req.jobId,
+        stage,
+        percent: Math.round(Math.min(100, Math.max(0, overallPercent)) * 10) / 10,
+        stagePercent: Math.round(Math.min(100, Math.max(0, stagePercent)) * 10) / 10,
+        message,
+        timestamp: new Date().toISOString()
+      })
+    );
+  };
+
+  // ── Stage 1: resolving_data (0..10%) ──────────────────────────────────
+  emitStage("resolving_data", 0, 0, "1v1 replay verileri çözülüyor…");
+
+  let versusContext: VersusRenderContext;
+  if (options.contextOverride ?? req.contextOverride) {
+    versusContext = (options.contextOverride ?? req.contextOverride)!;
+  } else {
+    const [leftCtx, rightCtx] = await Promise.all([
+      buildRenderContext({
+        replayPath: req.leftReplayPath,
+        settings,
+        osuFilePath: req.osuFilePath,
+        skinPath: req.leftSkinPath,
+        ppRulesetMode: req.ppRulesetMode
+      }),
+      buildRenderContext({
+        replayPath: req.rightReplayPath,
+        settings,
+        osuFilePath: req.osuFilePath,
+        skinPath: req.rightSkinPath,
+        ppRulesetMode: req.ppRulesetMode
+      })
+    ]);
+    const statsCtx = req.statsSource === "right" ? rightCtx : leftCtx;
+    versusContext = {
+      left: {
+        context: leftCtx,
+        replayPath: req.leftReplayPath,
+        skinPath: req.leftSkinPath,
+        playstyle: leftCtx.player.playstyle?.length ? leftCtx.player.playstyle : ["keyboard", "mouse"],
+        replayDateText: formatReplayDateDDMMYYYY(leftCtx.score.playedAt)
+      },
+      right: {
+        context: rightCtx,
+        replayPath: req.rightReplayPath,
+        skinPath: req.rightSkinPath,
+        playstyle: rightCtx.player.playstyle?.length ? rightCtx.player.playstyle : ["keyboard", "mouse"],
+        replayDateText: formatReplayDateDDMMYYYY(rightCtx.score.playedAt)
+      },
+      statsSource: req.statsSource,
+      beatmapStats: {
+        starRating: statsCtx.beatmap.starRating,
+        bpm: statsCtx.beatmap.bpm ?? 0,
+        cs: statsCtx.beatmap.cs ?? 4,
+        ar: statsCtx.beatmap.ar ?? 5,
+        od: statsCtx.beatmap.od ?? 5,
+        hp: statsCtx.beatmap.hp ?? 5,
+        mods: req.statsSource === "nomod" ? [] : statsCtx.score.mods
+      },
+      backgroundPreset: req.backgroundPreset,
+      customBackgroundPath: req.customBackgroundPath,
+      resolution: req.resolution
+    };
+  }
+
+  const slug = slugifyVersus(
+    versusContext.left.context.player.username,
+    versusContext.right.context.player.username,
+    versusContext.left.context.beatmap.title,
+    req.slug
+  );
+  await mkdir(req.outputDir, { recursive: true });
+
+  const finalVideoPath = path.join(req.outputDir, `${slug}_1v1_final.mp4`);
+  const overlayPngPath = path.join(req.outputDir, `${slug}_1v1_overlay.png`);
+  const thumbnailPngPath = path.join(req.outputDir, `${slug}_1v1_thumbnail.png`);
+  const manifestPath = path.join(req.outputDir, `${slug}_1v1_manifest.json`);
+
+  emitStage("resolving_data", 100, 10, "1v1 veriler hazır.");
+
+  // ── Stage 2: unpacking_skin (10..15%) ─────────────────────────────────
+  emitStage("unpacking_skin", 0, 10, "Skinler hazırlanıyor…");
+  const fallbackSkin = await readFallbackSkin(settings.renderConfigPath);
+  const [leftSkin, rightSkin] = await Promise.all([
+    resolveSkinSelection(req.leftSkinPath, settings.osuSkinsDir, fallbackSkin),
+    resolveSkinSelection(req.rightSkinPath, settings.osuSkinsDir, fallbackSkin)
+  ]);
+
+  const safeJobId = req.jobId.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const tempOutputDir = path.join(req.outputDir, `_tmp_1v1_${safeJobId}`);
+  await mkdir(tempOutputDir, { recursive: true });
+
+  const slots = getVersusVideoSlots(req.resolution);
+  const nvencAvailable = settings.preferredEncoder !== "libx264";
+
+  const [leftPatched, rightPatched] = await Promise.all([
+    createPatchedDanserConfig({
+      jobId: `${safeJobId}_left`,
+      baseRenderConfigPath: settings.renderConfigPath,
+      danserDir: path.dirname(settings.danserBinPath),
+      osuSongsDir: settings.osuSongsDir,
+      osuSkinsDir: settings.osuSkinsDir,
+      osuReplaysDir: settings.osuReplaysDir,
+      skinName: leftSkin.skinName,
+      tempOutputDir,
+      platformProfile: req.platformProfile,
+      nvencAvailable,
+      resolutionOverride: {
+        width: slots.left.width,
+        height: slots.left.height,
+        fps: req.resolution.fps
+      },
+      danserOverrides: req.danserOverrides
+    }),
+    createPatchedDanserConfig({
+      jobId: `${safeJobId}_right`,
+      baseRenderConfigPath: settings.renderConfigPath,
+      danserDir: path.dirname(settings.danserBinPath),
+      osuSongsDir: settings.osuSongsDir,
+      osuSkinsDir: settings.osuSkinsDir,
+      osuReplaysDir: settings.osuReplaysDir,
+      skinName: rightSkin.skinName,
+      tempOutputDir,
+      platformProfile: req.platformProfile,
+      nvencAvailable,
+      resolutionOverride: {
+        width: slots.right.width,
+        height: slots.right.height,
+        fps: req.resolution.fps
+      },
+      danserOverrides: req.danserOverrides,
+      ...(req.audioMode === "stereo_hitsounds" ? { audioOverride: { musicVolume: 0 } } : {})
+    })
+  ]);
+
+  emitStage("unpacking_skin", 100, 15, "Skin ve Danser profilleri hazır.");
+
+  try {
+    // ── Stage 3: danser_pass1 (15..65%: Left 15..40%, Right 40..65%) ────
+    let leftRawPath: string;
+    if (options.leftRawVideoOverridePath) {
+      leftRawPath = options.leftRawVideoOverridePath;
+      emitStage("danser_pass1", 50, 40, "Sol oyuncu video override kullanılıyor.");
+    } else {
+      emitStage("danser_pass1", 0, 15, "Sol oyuncu Danser kaydı başlıyor…");
+      const leftEmitter = new EventEmitter();
+      leftEmitter.on("progress", (payload: { percent: number }) => {
+        const p = Math.min(100, Math.max(0, payload.percent));
+        emitStage("danser_pass1", p * 0.5, 15 + p * 0.25, `Sol oyuncu kayıt: ${p.toFixed(1)}%`);
+      });
+      const leftRes = await runDanserPass1(
+        {
+          danserBinPath: settings.danserBinPath,
+          ffmpegBinDir: path.dirname(settings.ffmpegBinPath),
+          replayPath: req.leftReplayPath,
+          settingsName: leftPatched.settingsName,
+          outBaseName: `${slug}_left_raw`,
+          tempOutputDir,
+          signal: options.signal
+        },
+        leftEmitter
+      );
+      leftRawPath = leftRes.rawVideoPath;
+    }
+
+    let rightRawPath: string;
+    if (options.rightRawVideoOverridePath) {
+      rightRawPath = options.rightRawVideoOverridePath;
+      emitStage("danser_pass1", 100, 65, "Sağ oyuncu video override kullanılıyor.");
+    } else {
+      emitStage("danser_pass1", 50, 40, "Sağ oyuncu Danser kaydı başlıyor…");
+      const rightEmitter = new EventEmitter();
+      rightEmitter.on("progress", (payload: { percent: number }) => {
+        const p = Math.min(100, Math.max(0, payload.percent));
+        emitStage("danser_pass1", 50 + p * 0.5, 40 + p * 0.25, `Sağ oyuncu kayıt: ${p.toFixed(1)}%`);
+      });
+      const rightRes = await runDanserPass1(
+        {
+          danserBinPath: settings.danserBinPath,
+          ffmpegBinDir: path.dirname(settings.ffmpegBinPath),
+          replayPath: req.rightReplayPath,
+          settingsName: rightPatched.settingsName,
+          outBaseName: `${slug}_right_raw`,
+          tempOutputDir,
+          signal: options.signal
+        },
+        rightEmitter
+      );
+      rightRawPath = rightRes.rawVideoPath;
+      emitStage("danser_pass1", 100, 65, "Her iki oyuncu kaydı tamamlandı.");
+    }
+
+    // ── Probe both raw videos ───────────────────────────────────────────
+    const [leftInfo, rightInfo] = await Promise.all([
+      probeVideoInfo(settings.ffprobeBinPath, leftRawPath),
+      probeVideoInfo(settings.ffprobeBinPath, rightRawPath)
+    ]);
+    const totalDurationSec = Math.max(leftInfo.durationSec, rightInfo.durationSec);
+
+    // ── Stage 4: composing_assets (65..75%) ─────────────────────────────
+    emitStage("composing_assets", 0, 65, "1v1 overlay ve VS thumbnail oluşturuluyor…");
+    const [overlayComposed, thumbComposed] = await Promise.all([
+      composeVersusOverlay(
+        { ...versusContext, resolution: req.resolution },
+        { assetsRoot: options.assetsRoot, previewMode: false }
+      ),
+      composeVersusThumbnail(versusContext, { assetsRoot: options.assetsRoot })
+    ]);
+    await Promise.all([
+      writeFile(overlayPngPath, overlayComposed.pngBuffer),
+      writeFile(thumbnailPngPath, thumbComposed.pngBuffer)
+    ]);
+    emitStage("composing_assets", 100, 75, "1v1 görseller hazır.");
+
+    // ── Stage 5: ffmpeg_pass2 (75..98%) ─────────────────────────────────
+    emitStage("ffmpeg_pass2", 0, 75, "FFmpeg 1v1 birleştirme başlıyor…");
+    const ffEmitter = new EventEmitter();
+    ffEmitter.on("progress", (payload: { percent: number }) => {
+      const p = Math.min(100, Math.max(0, payload.percent));
+      emitStage("ffmpeg_pass2", p, 75 + p * 0.23, `FFmpeg birleştirme: ${p.toFixed(1)}%`);
+    });
+
+    await runFfmpegVersusPass(
+      {
+        ffmpegPath: settings.ffmpegBinPath,
+        leftVideoPath: leftRawPath,
+        rightVideoPath: rightRawPath,
+        overlayPngPath,
+        outputVideoPath: finalVideoPath,
+        totalDurationSec,
+        width: req.resolution.width,
+        height: req.resolution.height,
+        fps: req.resolution.fps,
+        slots,
+        audioMode: req.audioMode,
+        hasLeftAudio: leftInfo.hasAudio,
+        hasRightAudio: rightInfo.hasAudio,
+        encoder: leftPatched.encoder,
+        signal: options.signal
+      },
+      ffEmitter
+    );
+
+    emitStage("ffmpeg_pass2", 100, 98, "FFmpeg 1v1 birleştirme tamamlandı.");
+
+    const timing = computeOverlayTiming({
+      videoDurationSec: totalDurationSec,
+      leadInHold: 0,
+      resultsScreenTime: 0,
+      timeline: {
+        fadeInStart: 0,
+        fadeInDuration: 0,
+        fadeOutMode: "none",
+        resultsBeforeEndOffset: 0,
+        fadeOutDuration: 0
+      }
+    });
+
+    const manifest = RenderManifestSchema.parse({
+      jobId: req.jobId,
+      slug,
+      createdAt: new Date().toISOString(),
+      durationMs: Date.now() - startedAtMs,
+      videoDurationSec: totalDurationSec,
+      encoder: leftPatched.encoder,
+      resolution: {
+        width: req.resolution.width,
+        height: req.resolution.height,
+        fps: req.resolution.fps
+      },
+      timing,
+      outputs: {
+        finalVideoPath,
+        hudPngPath: overlayPngPath,
+        thumbnailPngPath,
+        manifestPath
+      },
+      context: versusContext.left.context
+    });
+
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2), "utf-8");
+    emitStage("completed", 100, 100, "1v1 render tamamlandı!");
+    return manifest;
+  } finally {
+    await Promise.allSettled([
+      leftPatched.cleanup(),
+      rightPatched.cleanup(),
+      rm(tempOutputDir, { recursive: true, force: true })
+    ]);
+  }
+}

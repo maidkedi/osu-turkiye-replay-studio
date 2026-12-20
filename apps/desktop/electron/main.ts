@@ -1,0 +1,332 @@
+import crypto from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { app, BrowserWindow, protocol } from "electron";
+import { serializeOsrBuffer } from "@osu-render/osu-data";
+import { registerIpcHandlers } from "./ipc-handlers.js";
+import {
+  ensureAppRuntimeLayout,
+  fileExists,
+  getAppRoots,
+  loadSettings,
+  mimeTypeForPath,
+  resolveAppAssetUrl,
+  type AppRoots
+} from "./paths.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const isSmokeTest = process.env.OSU_STUDIO_SMOKE_TEST === "1";
+const smokeOutPath = process.env.OSU_STUDIO_SMOKE_OUT?.trim() || null;
+
+async function writeSmokeOutput(payload: Record<string, unknown>, isError = false): Promise<void> {
+  const serialized = JSON.stringify(payload);
+  if (smokeOutPath) {
+    try {
+      await writeFile(smokeOutPath, serialized, "utf8");
+    } catch {
+      // ignore file write failure in fallback logging
+    }
+  }
+  if (isError) {
+    console.error(`SMOKE_ERROR:${serialized}`);
+  } else {
+    console.log(`SMOKE_RESULT:${serialized}`);
+  }
+}
+
+if (isSmokeTest) {
+  process.on("uncaughtException", (err) => {
+    void writeSmokeOutput(
+      { ok: false, error: err instanceof Error ? err.stack || err.message : String(err) },
+      true
+    ).finally(() => app.exit(1));
+  });
+  process.on("unhandledRejection", (reason) => {
+    void writeSmokeOutput(
+      { ok: false, error: reason instanceof Error ? reason.stack || reason.message : String(reason) },
+      true
+    ).finally(() => app.exit(1));
+  });
+}
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "app-asset",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true
+    }
+  }
+]);
+
+function registerAssetProtocol(roots: AppRoots): void {
+  protocol.handle("app-asset", async (request) => {
+    const safePath = resolveAppAssetUrl(request.url, roots);
+    if (!safePath) {
+      return new Response("Forbidden", { status: 403 });
+    }
+    try {
+      const data = await readFile(safePath);
+      return new Response(data, {
+        status: 200,
+        headers: {
+          "Content-Type": mimeTypeForPath(safePath),
+          "Cache-Control": "no-store"
+        }
+      });
+    } catch {
+      return new Response("Not Found", { status: 404 });
+    }
+  });
+}
+
+function createMainWindow(roots: AppRoots): BrowserWindow {
+  const preloadPath = path.join(__dirname, "preload.cjs");
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 1120,
+    minHeight: 720,
+    show: !isSmokeTest,
+    backgroundColor: "#0B0E14",
+    title: "osu! Replay Studio",
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: preloadPath,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  });
+
+  if (isSmokeTest) {
+    const safetyTimer = setTimeout(() => {
+      console.error("SMOKE_ERROR:Smoke test timed out after 30s");
+      app.exit(1);
+    }, 30_000);
+
+    win.webContents.once("did-finish-load", async () => {
+      let smokeTmpDir: string | null = null;
+      try {
+        smokeTmpDir = await mkdtemp(path.join(os.tmpdir(), "osu-studio-smoke-"));
+        const smokeOsuContent = [
+          "osu file format v14",
+          "",
+          "[General]",
+          "AudioFilename: song.mp3",
+          "Mode: 0",
+          "",
+          "[Metadata]",
+          "Title:Smoke Anthem",
+          "Artist:Camellia",
+          "Creator:Mapper",
+          "Version:Extreme",
+          "BeatmapID:123456",
+          "BeatmapSetID:654321",
+          "",
+          "[Difficulty]",
+          "HPDrainRate:6",
+          "CircleSize:4",
+          "OverallDifficulty:9",
+          "ApproachRate:9",
+          "SliderMultiplier:1.4",
+          "SliderTickRate:1",
+          "",
+          "[TimingPoints]",
+          "0,300,4,2,1,60,1,0",
+          "",
+          "[HitObjects]",
+          ...Array.from({ length: 16 }, (_, i) => {
+            const x = 100 + (i % 4) * 80;
+            const y = 120 + Math.floor(i / 4) * 60;
+            const t = 1000 + i * 180;
+            return i % 4 === 3
+              ? `${x},${y},${t},2,0,L|${x + 100}:${y},1,100`
+              : `${x},${y},${t},1,0,0:0:0:0:`;
+          }),
+          ""
+        ].join("\n");
+        const smokeOsuPath = path.join(smokeTmpDir, "smoke.osu");
+        const smokeOsuBuf = Buffer.from(smokeOsuContent, "utf8");
+        await writeFile(smokeOsuPath, smokeOsuBuf);
+        const smokeOsuMd5 = crypto.createHash("md5").update(smokeOsuBuf).digest("hex");
+        const smokeOsrPath = path.join(smokeTmpDir, "smoke.osr");
+        await writeFile(
+          smokeOsrPath,
+          serializeOsrBuffer({
+            gameMode: 0,
+            gameVersion: 20240101,
+            beatmapMd5: smokeOsuMd5,
+            playerName: "SmokeTestPlayer",
+            n300: 15,
+            n100: 1,
+            n50: 0,
+            nMiss: 0,
+            maxCombo: 20,
+            totalScore: 250_000,
+            modsBitmask: 74
+          })
+        );
+
+        const settings = await loadSettings(roots);
+        const runtimeChecks = {
+          isPackaged: roots.isPackaged,
+          cwd: process.cwd(),
+          danserBinPath: settings.danserBinPath,
+          danserExists: await fileExists(settings.danserBinPath),
+          ffmpegBinPath: settings.ffmpegBinPath,
+          ffmpegExists: await fileExists(settings.ffmpegBinPath),
+          ffprobeBinPath: settings.ffprobeBinPath,
+          ffprobeExists: await fileExists(settings.ffprobeBinPath),
+          renderConfigPath: settings.renderConfigPath,
+          renderConfigExists: await fileExists(settings.renderConfigPath),
+          wasmPath: process.env.OSU_PP_WASM_PATH ?? roots.wasmPath
+        };
+
+        const result = await win.webContents.executeJavaScript(
+          `(async () => {
+            const nodeRequireUndefined = typeof window.require === "undefined";
+            const status = await window.osuStudio.bootstrap.getStatus();
+            const templates = await window.osuStudio.templates.list();
+            const hudTemplate = await window.osuStudio.templates.get("hud_default");
+            const thumbTemplate = await window.osuStudio.templates.get("thumbnail_default");
+            const resolved = await window.osuStudio.osu.resolveReplay({
+              replayPath: ${JSON.stringify(smokeOsrPath)},
+              osuFilePath: ${JSON.stringify(smokeOsuPath)},
+              ppRulesetMode: "auto"
+            });
+            const mockContext = {
+              player: {
+                userId: 7562902,
+                username: "SmokeTestPlayer",
+                avatarPath: null,
+                countryCode: "TR",
+                globalRank: 42,
+                countryRank: 1
+              },
+              beatmap: {
+                md5: "00000000000000000000000000000000",
+                beatmapId: 123456,
+                beatmapSetId: 654321,
+                artist: "Camellia",
+                title: "Smoke Test Anthem",
+                version: "Extreme",
+                creator: "Mapper",
+                backgroundPath: null,
+                starRating: resolved.context.beatmap.starRating,
+                osuFilePath: "smoke.osu"
+              },
+              score: {
+                mods: ["EZ", "HD", "DT"],
+                modsBitmask: 74,
+                accuracy: 99.12,
+                pp: resolved.context.score.pp,
+                maxCombo: 1420,
+                n300: 1000,
+                n100: 12,
+                n50: 0,
+                nMiss: 0,
+                grade: "SH",
+                totalScore: 42000000,
+                ppEngine: resolved.context.score.ppEngine,
+                ruleset: resolved.context.score.ruleset
+              },
+              custom: {
+                message: "EZHDDT TOPPLAY?",
+                skinPath: null,
+                profileOverride: null
+              }
+            };
+            const preview = await window.osuStudio.composer.renderPreview({
+              template: hudTemplate,
+              context: mockContext,
+              format: "png"
+            });
+            const thumbPreview = await window.osuStudio.composer.renderPreview({
+              template: thumbTemplate,
+              context: mockContext,
+              format: "webp"
+            });
+            return {
+              ok: true,
+              nodeRequireUndefined,
+              bootstrapOk: Boolean(status && status.ok),
+              templateCount: templates.length,
+              templateIds: templates.map((t) => t.id),
+              ppEngine: resolved.context.score.ppEngine,
+              ppRuleset: resolved.context.score.ruleset,
+              resolvedPp: resolved.context.score.pp,
+              resolvedStarRating: resolved.context.beatmap.starRating,
+              previewWidth: preview.width,
+              previewHeight: preview.height,
+              previewHasAlpha: preview.hasAlpha,
+              previewDataUrl: preview.dataUrl,
+              thumbnailWidth: thumbPreview.width,
+              thumbnailHeight: thumbPreview.height,
+              thumbnailIsWebp: thumbPreview.dataUrl.startsWith("data:image/webp;base64,")
+            };
+          })()`
+        );
+        await rm(smokeTmpDir, { recursive: true, force: true }).catch(() => {});
+        clearTimeout(safetyTimer);
+        await writeSmokeOutput({ ...result, runtime: runtimeChecks }, false);
+        app.exit(0);
+      } catch (err) {
+        if (smokeTmpDir) {
+          await rm(smokeTmpDir, { recursive: true, force: true }).catch(() => {});
+        }
+        clearTimeout(safetyTimer);
+        await writeSmokeOutput(
+          { ok: false, error: err instanceof Error ? err.stack || err.message : String(err) },
+          true
+        );
+        app.exit(1);
+      }
+    });
+
+    win.webContents.once("did-fail-load", (_ev, code, desc) => {
+      clearTimeout(safetyTimer);
+      void writeSmokeOutput({ ok: false, error: `did-fail-load ${code} ${desc}` }, true).finally(() =>
+        app.exit(1)
+      );
+    });
+  }
+
+  const devUrl = !isSmokeTest ? process.env.VITE_DEV_SERVER_URL : undefined;
+  if (devUrl) {
+    void win.loadURL(devUrl);
+  } else {
+    void win.loadFile(path.join(roots.desktopRoot, "dist", "index.html"));
+  }
+
+  return win;
+}
+
+app.whenReady().then(async () => {
+  const roots = getAppRoots({
+    isPackaged: app.isPackaged,
+    appPath: app.getAppPath()
+  });
+  await ensureAppRuntimeLayout(roots);
+  registerAssetProtocol(roots);
+  registerIpcHandlers(roots);
+  createMainWindow(roots);
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createMainWindow(roots);
+    }
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    app.quit();
+  }
+});

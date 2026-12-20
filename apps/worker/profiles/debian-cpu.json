@@ -1,0 +1,14 @@
+{
+  "id": "debian-cpu",
+  "platformProfile": "linux_x264",
+  "resolution": {
+    "width": 1280,
+    "height": 720,
+    "fps": 60
+  },
+  "ffmpeg": {
+    "encoder": "libx264",
+    "preset": "veryfast",
+    "crf": 22
+  }
+}

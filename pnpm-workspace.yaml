@@ -1,0 +1,10 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+allowBuilds:
+  "@napi-rs/canvas": true
+  electron: true
+  esbuild: true
+  rosu-pp-js: true
+  sharp: true

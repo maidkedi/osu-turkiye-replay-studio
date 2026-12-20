@@ -1,0 +1,43 @@
+[Unit]
+Description=osu! Replay Renderer Headless Worker (@osu-render/worker)
+Documentation=https://github.com/osu-replay-renderer/osu-replay-renderer
+After=network.target
+
+[Service]
+Type=simple
+User=osu-render
+Group=osu-render
+WorkingDirectory=/opt/osu-replay-renderer
+
+# Optional secrets and overrides (e.g. WORKER_API_KEY, HOST, PORT, OSU_CLIENT_ID, OSU_CLIENT_SECRET)
+EnvironmentFile=-/etc/osu-render-worker/worker.env
+Environment=NODE_ENV=production
+Environment=HOST=0.0.0.0
+Environment=PORT=4170
+
+# Headless Debian note for danser-go:
+# danser-go requires an OpenGL/EGL context even in CLI recording mode.
+# Option A (recommended on headless servers without a GPU): run a companion Xvfb service on :99
+#   (e.g. `Xvfb :99 -screen 0 1280x720x24 -ac +extension GLX +render -noreset`)
+#   and keep DISPLAY=:99 with Mesa software rendering (LIBGL_ALWAYS_SOFTWARE=1).
+# Option B: wrap ExecStart with `/usr/bin/xvfb-run -a -s "-screen 0 1280x720x24"`.
+# Option C (headless GPU with EGL): set LIBGL_ALWAYS_SOFTWARE=0 and configure Mesa/NVIDIA EGL ICD.
+Environment=DISPLAY=:99
+Environment=LIBGL_ALWAYS_SOFTWARE=1
+
+ExecStart=/usr/bin/env pnpm --filter @osu-render/worker start -- serve --host ${HOST} --port ${PORT}
+
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Hardening defaults (adjust ReadWritePaths if output/cache directories live elsewhere)
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=osu-render-worker
+
+[Install]
+WantedBy=multi-user.target
