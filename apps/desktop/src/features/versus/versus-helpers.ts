@@ -19,7 +19,7 @@ export const BACKGROUND_PRESET_OPTIONS: Array<{
   id: VersusBackgroundPreset;
   label: string;
 }> = [
-  { id: "osutr_default", label: "osu!Türkiye Varsayılan" },
+  { id: "osutr_default", label: "osu!türkiye Varsayılan" },
   { id: "osutr_red", label: "Kırmızı" },
   { id: "osutr_gray", label: "Gri" },
   { id: "osutr_white", label: "Beyaz" },
@@ -36,6 +36,11 @@ export const AUDIO_MODE_OPTIONS = [
 export const RESOLUTION_OPTIONS: Array<{ label: string; value: VersusResolution }> = [
   { label: "1080p 60fps", value: { width: 1920, height: 1080, fps: 60 } },
   { label: "1440p 60fps", value: { width: 2560, height: 1440, fps: 60 } }
+];
+
+export const SHORTS_RESOLUTION_OPTIONS: Array<{ label: string; value: VersusResolution }> = [
+  { label: "1080×1920 60fps (Shorts)", value: { width: 1080, height: 1920, fps: 60 } },
+  { label: "720×1280 60fps (Hızlı)", value: { width: 720, height: 1280, fps: 60 } }
 ];
 
 export function formatReplayDateFromIso(iso: string | null | undefined): string {

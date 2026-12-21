@@ -594,6 +594,9 @@ async function renderText(
   }
 
   let displayText = res.text;
+  if (layer.decimalSeparator === ",") {
+    displayText = displayText.replace(/(\d)\.(\d)/g, "$1,$2");
+  }
   if (layer.uppercase) {
     displayText = displayText.toUpperCase();
   }
@@ -799,12 +802,19 @@ async function renderModStrip(
   }
 
   const iy = dy + (lh - ih) / 2;
-
-  for (let i = 0; i < mods.length; i++) {
-    const mod = mods[i];
+  const drawIndex = async (i: number): Promise<void> => {
+    const mod = mods[i]!;
     const ix = startX + i * (iw + gap);
 
-    const modPngPath = path.join(assetsRoot, "mods", `${mod}.png`);
+    const customModPngPath = layer.iconDir
+      ? path.join(assetsRoot, layer.iconDir, `${mod}.png`)
+      : null;
+    const defaultModPngPath = path.join(assetsRoot, "mods", `${mod}.png`);
+    const modPngPath =
+      customModPngPath && (await fileExists(customModPngPath))
+        ? customModPngPath
+        : defaultModPngPath;
+
     if (await fileExists(modPngPath)) {
       try {
         // Shadow for each icon
@@ -822,6 +832,16 @@ async function renderModStrip(
       }
     } else {
       drawVectorModBadge(ctx, mod, ix, iy, iw, ih);
+    }
+  };
+
+  if (layer.reverseStack) {
+    for (let i = mods.length - 1; i >= 0; i--) {
+      await drawIndex(i);
+    }
+  } else {
+    for (let i = 0; i < mods.length; i++) {
+      await drawIndex(i);
     }
   }
 }
@@ -845,7 +865,14 @@ async function renderGradeIcon(
   const grade = resolveTemplateString(layer.grade, context).text.trim().toUpperCase();
   if (grade.length === 0) return;
 
-  const gradePngPath = path.join(assetsRoot, "grades", `${grade}.png`);
+  const customGradePngPath = layer.iconDir
+    ? path.join(assetsRoot, layer.iconDir, `${grade}.png`)
+    : null;
+  const defaultGradePngPath = path.join(assetsRoot, "grades", `${grade}.png`);
+  const gradePngPath =
+    customGradePngPath && (await fileExists(customGradePngPath))
+      ? customGradePngPath
+      : defaultGradePngPath;
 
   if (await fileExists(gradePngPath)) {
     try {
@@ -909,9 +936,14 @@ export async function composeTemplate(
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, outWidth, outHeight);
 
-  // Stable sort by zIndex ascending
+  // Stable sort by zIndex ascending, filtering visibility and conditional showWhen rules
   const visibleLayers = template.layers
-    .filter((l) => l.visible)
+    .filter((l) => {
+      if (!l.visible) return false;
+      if (l.showWhen === "fc" && context.score.nMiss !== 0) return false;
+      if (l.showWhen === "has_miss" && context.score.nMiss <= 0) return false;
+      return true;
+    })
     .slice()
     .sort((a, b) => a.zIndex - b.zIndex);
 

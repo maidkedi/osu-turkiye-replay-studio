@@ -93,7 +93,7 @@ export function DropZoneCard({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={[
-        "flex flex-col justify-between rounded-xl border p-3 transition-colors duration-150",
+        "flex min-w-0 flex-col justify-between rounded-xl border p-3 transition-colors duration-150",
         dragging
           ? "border-[#E41B42] bg-[#E41B42]/5"
           : hasFile
@@ -187,7 +187,7 @@ export function DropZoneCard({
       </div>
 
       {footer && (
-        <div className="mt-2.5 border-t border-[rgba(233,228,218,0.08)] pt-2.5">
+        <div className="mt-2.5 min-w-0 border-t border-[rgba(233,228,218,0.08)] pt-2.5">
           {footer}
         </div>
       )}

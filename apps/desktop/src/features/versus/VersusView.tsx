@@ -13,7 +13,9 @@ import {
   Palette,
   Play,
   RefreshCw,
+  Scissors,
   Sliders,
+  Smartphone,
   Swords,
   Tablet,
   Touchpad,
@@ -24,6 +26,7 @@ import type {
   RenderContext,
   VersusAudioMode,
   VersusBackgroundPreset,
+  VersusLayout,
   VersusResolution,
   VersusStatsSource
 } from "@osu-render/contracts";
@@ -42,6 +45,7 @@ import {
   BACKGROUND_PRESET_OPTIONS,
   PLAYSTYLE_OPTIONS,
   RESOLUTION_OPTIONS,
+  SHORTS_RESOLUTION_OPTIONS,
   buildVersusRenderContext,
   deriveVersusBeatmapStats,
   formatReplayDateFromIso
@@ -49,6 +53,7 @@ import {
 
 export interface VersusViewProps {
   onNavigateToQueue?: () => void;
+  onOpenShortsEditor?: (videoPath?: string | null) => void;
 }
 
 interface PlayerSideState {
@@ -86,13 +91,14 @@ const PLAYSTYLE_ICONS: Record<PlaystyleInput, typeof Keyboard> = {
   touch: Touchpad
 };
 
-export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element {
+export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusViewProps): JSX.Element {
   const [left, setLeft] = useState<PlayerSideState>(INITIAL_SIDE);
   const [right, setRight] = useState<PlayerSideState>(INITIAL_SIDE);
   const [sharedOszPath, setSharedOszPath] = useState<string | null>(null);
   const [availableSkins, setAvailableSkins] = useState<string[]>([]);
   const [loadingSkins, setLoadingSkins] = useState(false);
 
+  const [layout, setLayout] = useState<VersusLayout>("landscape_16_9");
   const [statsSource, setStatsSource] = useState<VersusStatsSource>("left");
   const [audioMode, setAudioMode] = useState<VersusAudioMode>("left");
   const [backgroundPreset, setBackgroundPreset] = useState<VersusBackgroundPreset>("osutr_default");
@@ -298,7 +304,7 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
       setPreviewLoading(true);
       setPreviewError(null);
       void window.osuStudio.composer
-        .renderVersusPreview({ kind: previewKind, context: versusContext, format: "webp" })
+        .renderVersusPreview({ kind: previewKind, context: versusContext, layout, format: "webp" })
         .then((res) => {
           if (cancelled) return;
           setPreviewDataUrl(res.dataUrl);
@@ -317,7 +323,7 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [previewKind, versusContext]);
+  }, [layout, previewKind, versusContext]);
 
   const handlePickCustomBg = useCallback(async () => {
     const filePath = await window.osuStudio.dialog.openFile({
@@ -359,6 +365,7 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
         leftSkinPath: left.skinFilePath ?? (left.selectedSkinName.trim() || null),
         rightSkinPath: right.skinFilePath ?? (right.selectedSkinName.trim() || null),
         osuFilePath: left.osuPath ?? right.osuPath,
+        layout,
         audioMode,
         statsSource,
         backgroundPreset,
@@ -387,6 +394,7 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
     cursorSync,
     customBgPath,
     danserOverrides,
+    layout,
     left,
     leftCursorScale,
     onNavigateToQueue,
@@ -453,7 +461,7 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
             }
             onClear={() => setter((prev) => ({ ...prev, skinFilePath: null }))}
             footer={
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <select
                   value={state.selectedSkinName}
                   onChange={(e) =>
@@ -463,7 +471,8 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
                       skinFilePath: e.target.value ? null : prev.skinFilePath
                     }))
                   }
-                  className="studio-select h-7 flex-1"
+                  title={state.selectedSkinName || "Varsayılan skin"}
+                  className="studio-select h-7 w-full min-w-0 flex-1"
                 >
                   <option value="">Varsayılan skin</option>
                   {availableSkins.map((sk) => (
@@ -623,6 +632,15 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => onOpenShortsEditor?.()}
+            className="studio-btn-secondary h-8 px-3 text-xs"
+          >
+            <Scissors className="h-3.5 w-3.5 text-[#E41B42]" strokeWidth={1.5} />
+            <span>Shorts Editör</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setDanserModalOpen(true)}
             className="studio-btn-secondary h-8 px-3 text-xs"
           >
@@ -764,14 +782,15 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
                 <select
                   value={`${resolution.width}x${resolution.height}`}
                   onChange={(e) => {
-                    const found = RESOLUTION_OPTIONS.find(
+                    const opts = layout === "shorts_9_16" ? SHORTS_RESOLUTION_OPTIONS : RESOLUTION_OPTIONS;
+                    const found = opts.find(
                       (r) => `${r.value.width}x${r.value.height}` === e.target.value
                     );
                     if (found) setResolution(found.value);
                   }}
                   className="studio-select w-full font-mono tabular-nums"
                 >
-                  {RESOLUTION_OPTIONS.map((opt) => (
+                  {(layout === "shorts_9_16" ? SHORTS_RESOLUTION_OPTIONS : RESOLUTION_OPTIONS).map((opt) => (
                     <option key={opt.label} value={`${opt.value.width}x${opt.value.height}`}>
                       {opt.label}
                     </option>
@@ -876,31 +895,71 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
         <div className="p-6 xl:col-span-7">
           <div className="space-y-4 xl:sticky xl:top-20">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#101215] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setPreviewKind("overlay")}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
-                    previewKind === "overlay"
-                      ? "bg-[#E9E4DA] text-[#141619]"
-                      : "text-[#A6A199] hover:text-[#E9E4DA]"
-                  }`}
-                >
-                  <Monitor className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  <span>Overlay 16:9</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewKind("thumbnail")}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
-                    previewKind === "thumbnail"
-                      ? "bg-[#E9E4DA] text-[#141619]"
-                      : "text-[#A6A199] hover:text-[#E9E4DA]"
-                  }`}
-                >
-                  <ImageIcon className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  <span>Thumbnail 1280×720</span>
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#101215] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLayout("landscape_16_9");
+                      setResolution(RESOLUTION_OPTIONS[0].value);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 ${
+                      layout === "landscape_16_9"
+                        ? "bg-[#E41B42] text-[#FAF8F5]"
+                        : "text-[#A6A199] hover:text-[#E9E4DA]"
+                    }`}
+                  >
+                    <Monitor className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span>16:9 YouTube</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLayout("shorts_9_16");
+                      setPreviewKind("overlay");
+                      setResolution(SHORTS_RESOLUTION_OPTIONS[0].value);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 ${
+                      layout === "shorts_9_16"
+                        ? "bg-[#E41B42] text-[#FAF8F5]"
+                        : "text-[#A6A199] hover:text-[#E9E4DA]"
+                    }`}
+                  >
+                    <Smartphone className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span>9:16 Shorts</span>
+                  </button>
+                </div>
+
+                <div className="inline-flex rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#101215] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewKind("overlay")}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
+                      previewKind === "overlay"
+                        ? "bg-[#E9E4DA] text-[#141619]"
+                        : "text-[#A6A199] hover:text-[#E9E4DA]"
+                    }`}
+                  >
+                    {layout === "shorts_9_16" ? (
+                      <Smartphone className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    ) : (
+                      <Monitor className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    )}
+                    <span>{layout === "shorts_9_16" ? "Shorts 9:16" : "Overlay 16:9"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewKind("thumbnail")}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
+                      previewKind === "thumbnail"
+                        ? "bg-[#E9E4DA] text-[#141619]"
+                        : "text-[#A6A199] hover:text-[#E9E4DA]"
+                    }`}
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span>Thumbnail 1280×720</span>
+                  </button>
+                </div>
               </div>
 
               <div className="font-mono text-[11px] tabular-nums text-[#6F6B64]">
@@ -917,7 +976,13 @@ export function VersusView({ onNavigateToQueue }: VersusViewProps): JSX.Element 
               </div>
             </div>
 
-            <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-[rgba(233,228,218,0.08)] bg-[#101215]">
+            <div
+              className={
+                layout === "shorts_9_16" && previewKind === "overlay"
+                  ? "relative mx-auto flex aspect-[9/16] max-h-[640px] w-full max-w-[360px] items-center justify-center overflow-hidden rounded-xl border border-[rgba(233,228,218,0.08)] bg-[#101215]"
+                  : "relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-[rgba(233,228,218,0.08)] bg-[#101215]"
+              }
+            >
               {previewDataUrl ? (
                 <img
                   src={previewDataUrl}

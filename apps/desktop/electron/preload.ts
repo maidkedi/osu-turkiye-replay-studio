@@ -16,9 +16,10 @@ import type {
   TemplateBundleExportRequest,
   TemplateBundleImportRequest,
   VersusExportThumbnailRequest,
-  VersusPreviewRequest
+  VersusPreviewRequest,
+  ShortsExportProgressEvent
 } from "../src/shared/ipc.js";
-import type { AppSettings, Template } from "@osu-render/contracts";
+import type { AppSettings, ShortsExportRequest, Template } from "@osu-render/contracts";
 
 const api: OsuStudioApi = {
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
@@ -127,6 +128,19 @@ const api: OsuStudioApi = {
 
   danser: {
     getBaseConfig: () => ipcRenderer.invoke("danser:getBaseConfig")
+  },
+
+  shorts: {
+    probeVideo: (filePath: string) => ipcRenderer.invoke("shorts:probeVideo", filePath),
+    exportCut: (req: ShortsExportRequest) => ipcRenderer.invoke("shorts:exportCut", req),
+    onExportProgress: (listener: (event: ShortsExportProgressEvent) => void) => {
+      const wrapped = (_event: IpcRendererEvent, payload: ShortsExportProgressEvent) =>
+        listener(payload);
+      ipcRenderer.on("shorts:exportProgress", wrapped);
+      return () => {
+        ipcRenderer.removeListener("shorts:exportProgress", wrapped);
+      };
+    }
   },
 
   dialog: {

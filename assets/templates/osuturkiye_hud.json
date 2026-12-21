@@ -1,6 +1,6 @@
 {
   "id": "osuturkiye_hud",
-  "name": "osu!Türkiye HUD",
+  "name": "osu!türkiye HUD",
   "purpose": "video_overlay",
   "canvas": {
     "width": 680,

@@ -446,8 +446,8 @@ async function main(): Promise<void> {
     name: "osu-replay-studio",
     productName: "OsuReplayStudio",
     version: appVersion,
-    description: "osu!Türkiye Replay Studio - Automated osu! replay renderer & thumbnail composer",
-    author: "osu!Türkiye Replay Studio",
+    description: "osu!türkiye Replay Studio - Automated osu! replay renderer & thumbnail composer",
+    author: "osu!türkiye Replay Studio",
     private: true,
     type: "module",
     main: "dist-electron/main.mjs",
@@ -506,7 +506,7 @@ exports.default = async function afterPack(context) {
   fs.writeFileSync(
     readmePath,
     [
-      "osu!Turkiye Replay Studio (Linux x64)",
+      "osu!turkiye Replay Studio (Linux x64)",
       "=====================================",
       "Run with: ./run.sh",
       "",
@@ -515,7 +515,7 @@ exports.default = async function afterPack(context) {
       "- static ffmpeg + ffprobe (libx264 default encoder)",
       "- rosu-pp-202607 WASM PP engine",
       "- sharp & @napi-rs/canvas native addons",
-      "- All fonts, flags, mod/grade icons and osu!Turkiye templates",
+      "- All fonts, flags, mod/grade icons and osu!turkiye templates",
       "",
       "User data directory (writable, persistent):",
       "  ~/.local/share/OsuTurkiyeReplayStudio"

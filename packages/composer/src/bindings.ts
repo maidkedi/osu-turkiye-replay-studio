@@ -7,7 +7,12 @@ export interface ResolvedBinding {
 }
 
 export function getContextValue(context: RenderContext, dottedPath: string): unknown {
-  const parts = dottedPath.trim().split(".");
+  const trimmedPath = dottedPath.trim();
+  if (trimmedPath === "score.gameModeSlug") {
+    const mode = context.score.gameMode ?? 0;
+    return mode === 1 ? "taiko" : mode === 2 ? "catch" : mode === 3 ? "mania" : "osu";
+  }
+  const parts = trimmedPath.split(".");
   let current: unknown = context;
   for (const part of parts) {
     if (current === null || current === undefined) return undefined;

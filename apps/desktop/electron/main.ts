@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, open as fsOpen, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, protocol } from "electron";
 import { serializeOsrBuffer } from "@osu-render/osu-data";
-import { registerIpcHandlers } from "./ipc-handlers.js";
+import { isAllowedMediaFile, registerIpcHandlers } from "./ipc-handlers.js";
 import {
   ensureAppRuntimeLayout,
   fileExists,
@@ -62,6 +62,16 @@ protocol.registerSchemesAsPrivileged([
       supportFetchAPI: true,
       corsEnabled: true
     }
+  },
+  {
+    scheme: "app-media",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true
+    }
   }
 ]);
 
@@ -86,6 +96,156 @@ function registerAssetProtocol(roots: AppRoots): void {
   });
 }
 
+function registerMediaProtocol(roots: AppRoots): void {
+  const STREAM_CHUNK = 256 * 1024;
+  protocol.handle("app-media", async (request) => {
+    try {
+      const parsed = new URL(request.url);
+      const rawPath = parsed.searchParams.get("path");
+      if (!rawPath) return new Response("Bad Request", { status: 400 });
+      const resolved = path.resolve(rawPath);
+      const ext = path.extname(resolved).toLowerCase();
+      if (![".mp4", ".mkv", ".mov", ".webm"].includes(ext)) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const inWorkspace =
+        resolved.toLowerCase().startsWith(path.resolve(roots.workspaceRoot).toLowerCase()) ||
+        resolved.toLowerCase().startsWith(path.resolve(roots.outputRoot).toLowerCase());
+      if (!isAllowedMediaFile(resolved) && !inWorkspace) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      const fileStat = await stat(resolved);
+      const total = fileStat.size;
+      const mime =
+        ext === ".webm" ? "video/webm" : ext === ".mov" ? "video/quicktime" : ext === ".mkv" ? "video/x-matroska" : "video/mp4";
+
+      if (request.method === "HEAD") {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            "Content-Type": mime,
+            "Accept-Ranges": "bytes",
+            "Content-Length": String(total),
+            "Cache-Control": "no-store"
+          }
+        });
+      }
+
+      if (total === 0) {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            "Content-Type": mime,
+            "Accept-Ranges": "bytes",
+            "Content-Length": "0",
+            "Cache-Control": "no-store"
+          }
+        });
+      }
+
+      const rangeHeader = request.headers.get("range");
+      let start = 0;
+      let end = total - 1;
+      let status = 200;
+
+      if (rangeHeader) {
+        const match = rangeHeader.match(/^bytes=(\d*)-(\d*)$/i);
+        if (!match || (!match[1] && !match[2])) {
+          return new Response(null, {
+            status: 416,
+            headers: { "Content-Range": `bytes */${total}` }
+          });
+        }
+        if (!match[1] && match[2]) {
+          const suffix = Number(match[2]);
+          if (!Number.isFinite(suffix) || suffix <= 0) {
+            return new Response(null, {
+              status: 416,
+              headers: { "Content-Range": `bytes */${total}` }
+            });
+          }
+          start = Math.max(0, total - suffix);
+          end = total - 1;
+        } else {
+          start = Number(match[1]);
+          end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+        }
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || start > end) {
+          return new Response(null, {
+            status: 416,
+            headers: { "Content-Range": `bytes */${total}` }
+          });
+        }
+        status = 206;
+      }
+
+      const contentLength = end - start + 1;
+      const handle = await fsOpen(resolved, "r");
+      let offset = start;
+      let remaining = contentLength;
+      let closed = false;
+
+      const closeHandle = async () => {
+        if (closed) return;
+        closed = true;
+        try {
+          await handle.close();
+        } catch {
+          // ignore double-close
+        }
+      };
+
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          if (remaining <= 0) {
+            await closeHandle();
+            controller.close();
+            return;
+          }
+          try {
+            const toRead = Math.min(STREAM_CHUNK, remaining);
+            const buf = Buffer.allocUnsafe(toRead);
+            const { bytesRead } = await handle.read(buf, 0, toRead, offset);
+            if (bytesRead <= 0) {
+              await closeHandle();
+              controller.close();
+              return;
+            }
+            offset += bytesRead;
+            remaining -= bytesRead;
+            controller.enqueue(new Uint8Array(buf.buffer, buf.byteOffset, bytesRead));
+            if (remaining <= 0) {
+              await closeHandle();
+              controller.close();
+            }
+          } catch (err) {
+            await closeHandle();
+            controller.error(err);
+          }
+        },
+        async cancel() {
+          remaining = 0;
+          await closeHandle();
+        }
+      });
+
+      return new Response(stream, {
+        status,
+        headers: {
+          "Content-Type": mime,
+          "Accept-Ranges": "bytes",
+          "Content-Length": String(contentLength),
+          "Cache-Control": "no-store",
+          ...(status === 206 ? { "Content-Range": `bytes ${start}-${end}/${total}` } : {})
+        }
+      });
+    } catch {
+      return new Response("Not Found", { status: 404 });
+    }
+  });
+}
+
 function createMainWindow(roots: AppRoots): BrowserWindow {
   const preloadPath = path.join(__dirname, "preload.cjs");
   const win = new BrowserWindow({
@@ -95,7 +255,7 @@ function createMainWindow(roots: AppRoots): BrowserWindow {
     minHeight: 720,
     show: !isSmokeTest,
     backgroundColor: "#141619",
-    title: "osu!Türkiye Replay Studio",
+    title: "osu!türkiye Replay Studio",
     autoHideMenuBar: true,
     webPreferences: {
       preload: preloadPath,
@@ -334,6 +494,7 @@ app.whenReady().then(async () => {
   });
   await ensureAppRuntimeLayout(roots);
   registerAssetProtocol(roots);
+  registerMediaProtocol(roots);
   registerIpcHandlers(roots);
   createMainWindow(roots);
 

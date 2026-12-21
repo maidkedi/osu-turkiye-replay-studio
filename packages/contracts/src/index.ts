@@ -164,6 +164,7 @@ export const BaseLayerSchema = z.object({
   id: z.string().min(1),
   zIndex: z.number().int(),
   visible: z.boolean().default(true),
+  showWhen: z.enum(["always", "fc", "has_miss"]).optional(),
   opacity: z.number().min(0).max(1).default(1),
   x: z.number(),
   y: z.number(),
@@ -254,6 +255,7 @@ export const TextLayerSchema = BaseLayerSchema.extend({
   autoShrink: z.boolean().default(true),
   hideIfEmpty: z.boolean().default(false),
   uppercase: z.boolean().default(false),
+  decimalSeparator: z.enum([".", ","]).optional(),
   stroke: LayerStrokeSchema.optional(),
   shadow: LayerShadowSchema.optional(),
   background: TextBoxBackgroundSchema.optional(),
@@ -274,6 +276,8 @@ export const ModStripLayerSchema = BaseLayerSchema.extend({
   gap: z.number().default(-6),
   align: z.enum(["left", "center", "right"]).default("left"),
   hideNoMod: z.boolean().default(true),
+  iconDir: z.string().optional(),
+  reverseStack: z.boolean().optional(),
   shadow: LayerShadowSchema.optional()
 });
 export type ModStripLayer = z.infer<typeof ModStripLayerSchema>;
@@ -282,6 +286,7 @@ export const GradeIconLayerSchema = BaseLayerSchema.extend({
   type: z.literal("grade_icon"),
   grade: z.string().default("{{score.grade}}"),
   fit: z.enum(["contain", "fill"]).default("contain"),
+  iconDir: z.string().optional(),
   shadow: LayerShadowSchema.optional()
 });
 export type GradeIconLayer = z.infer<typeof GradeIconLayerSchema>;
@@ -299,6 +304,9 @@ export type TemplateLayer = z.infer<typeof TemplateLayerSchema>;
 
 export const TemplatePurposeSchema = z.enum(["video_overlay", "thumbnail"]);
 export type TemplatePurpose = z.infer<typeof TemplatePurposeSchema>;
+
+export const DanserOverridesSchema = z.record(z.string(), z.unknown());
+export type DanserOverrides = z.infer<typeof DanserOverridesSchema>;
 
 export const TemplateSchema = z.object({
   id: z.string().min(1),
@@ -319,12 +327,10 @@ export const TemplateSchema = z.object({
     resultsBeforeEndOffset: 1.0,
     fadeOutDuration: 0.45
   }),
+  danserOverrides: DanserOverridesSchema.optional(),
   layers: z.array(TemplateLayerSchema)
 });
 export type Template = z.infer<typeof TemplateSchema>;
-
-export const DanserOverridesSchema = z.record(z.string(), z.unknown());
-export type DanserOverrides = z.infer<typeof DanserOverridesSchema>;
 
 export const DanserProfilesSchema = z
   .object({
@@ -622,6 +628,9 @@ export const VersusRenderContextSchema = z.object({
 });
 export type VersusRenderContext = z.infer<typeof VersusRenderContextSchema>;
 
+export const VersusLayoutSchema = z.enum(["landscape_16_9", "shorts_9_16"]);
+export type VersusLayout = z.infer<typeof VersusLayoutSchema>;
+
 export const VersusRenderJobRequestSchema = z.object({
   jobId: z.string().min(1),
   leftReplayPath: z.string().min(1),
@@ -631,6 +640,7 @@ export const VersusRenderJobRequestSchema = z.object({
   osuFilePath: z.string().nullable().default(null),
   outputDir: z.string().min(1),
   slug: z.string().optional(),
+  layout: VersusLayoutSchema.default("landscape_16_9").optional(),
   audioMode: VersusAudioModeSchema.default("left"),
   statsSource: VersusStatsSourceSchema.default("left"),
   backgroundPreset: VersusBackgroundPresetSchema.default("osutr_default"),
@@ -644,3 +654,48 @@ export const VersusRenderJobRequestSchema = z.object({
   contextOverride: VersusRenderContextSchema.optional()
 });
 export type VersusRenderJobRequest = z.infer<typeof VersusRenderJobRequestSchema>;
+
+export const ShortsCutSegmentSchema = z.object({
+  id: z.string().min(1),
+  sourceIn: z.number().nonnegative(),
+  sourceOut: z.number().positive()
+});
+export type ShortsCutSegment = z.infer<typeof ShortsCutSegmentSchema>;
+
+export const ShortsOutroConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  durationSec: z.number().min(0.5).max(8).default(2.5),
+  blurSigma: z.number().min(1).max(60).default(24),
+  fadeAudioSec: z.number().min(0).max(5).default(0.8),
+  line1: z.string().default("Kapışmanın devamı"),
+  accentText: z.string().default("YouTube"),
+  line2Suffix: z.string().default("kanalımızda!")
+});
+export type ShortsOutroConfig = z.infer<typeof ShortsOutroConfigSchema>;
+
+export const ShortsExportRequestSchema = z.object({
+  inputVideoPath: z.string().min(1),
+  outputVideoPath: z.string().min(1),
+  segments: z.array(ShortsCutSegmentSchema).min(1),
+  outro: ShortsOutroConfigSchema.default({
+    enabled: true,
+    durationSec: 2.5,
+    blurSigma: 24,
+    fadeAudioSec: 0.8,
+    line1: "Kapışmanın devamı",
+    accentText: "YouTube",
+    line2Suffix: "kanalımızda!"
+  }),
+  preferredEncoder: z.enum(["auto", "h264_nvenc", "libx264"]).default("auto")
+});
+export type ShortsExportRequest = z.infer<typeof ShortsExportRequestSchema>;
+
+export const ShortsExportResultSchema = z.object({
+  outputVideoPath: z.string(),
+  durationSec: z.number().nonnegative(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  bytes: z.number().int().nonnegative(),
+  encoder: z.string()
+});
+export type ShortsExportResult = z.infer<typeof ShortsExportResultSchema>;

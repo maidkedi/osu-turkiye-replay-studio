@@ -420,7 +420,7 @@ exports.default = async function afterPack(context) {
             allowToChangeInstallationDirectory: true,
             createDesktopShortcut: true,
             createStartMenuShortcut: true,
-            shortcutName: "osu!Türkiye Replay Studio",
+            shortcutName: "osu!türkiye Replay Studio",
             artifactName: "OsuTurkiyeReplayStudio-Setup-${version}.exe"
           }
         }

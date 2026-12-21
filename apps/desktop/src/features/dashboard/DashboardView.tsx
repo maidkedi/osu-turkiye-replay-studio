@@ -953,15 +953,19 @@ export function DashboardView({
                 }}
                 onClear={() => setOskFilePath(null)}
                 footer={
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <select
                       value={selectedSkinName}
                       onChange={(e) => {
                         setSelectedSkinName(e.target.value);
                         if (e.target.value) setOskFilePath(null);
                       }}
+                      title={
+                        selectedSkinName ||
+                        (oskFilePath ? "Özel .osk aktif" : "Varsayılan (Render.json skini)")
+                      }
                       aria-label="Mevcut skin seç"
-                      className="studio-select h-7 flex-1"
+                      className="studio-select h-7 w-full min-w-0 flex-1"
                     >
                       <option value="">
                         {oskFilePath ? "Özel .osk aktif" : "Varsayılan (Render.json skini)"}

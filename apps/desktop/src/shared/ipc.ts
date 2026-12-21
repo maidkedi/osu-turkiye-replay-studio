@@ -12,9 +12,12 @@ import type {
   TemplatePurpose,
   VersusAudioMode,
   VersusBackgroundPreset,
+  VersusLayout,
   VersusRenderContext,
   VersusResolution,
-  VersusStatsSource
+  VersusStatsSource,
+  ShortsExportRequest,
+  ShortsExportResult
 } from "@osu-render/contracts";
 
 export interface TimingOverrides {
@@ -126,6 +129,7 @@ export interface EnqueueJobPayload {
 export interface VersusPreviewRequest {
   kind: "overlay" | "thumbnail";
   context: VersusRenderContext;
+  layout?: VersusLayout;
   format?: "png" | "webp";
 }
 
@@ -140,6 +144,7 @@ export interface EnqueueVersusJobPayload {
   leftSkinPath?: string | null;
   rightSkinPath?: string | null;
   osuFilePath?: string | null;
+  layout?: VersusLayout;
   audioMode: VersusAudioMode;
   statsSource: VersusStatsSource;
   backgroundPreset: VersusBackgroundPreset;
@@ -263,6 +268,22 @@ export interface StudioFigmaImportResult {
   warnings: string[];
 }
 
+export interface ShortsProbeResult {
+  filePath: string;
+  mediaUrl: string;
+  durationSec: number;
+  width: number;
+  height: number;
+  fps: number;
+  hasAudio: boolean;
+  bytes: number;
+}
+
+export interface ShortsExportProgressEvent {
+  percent: number;
+  message: string;
+}
+
 export interface OsuStudioApi {
   getPathForFile: (file: File) => string;
   bootstrap: {
@@ -332,6 +353,11 @@ export interface OsuStudioApi {
   };
   danser: {
     getBaseConfig(): Promise<Record<string, unknown>>;
+  };
+  shorts: {
+    probeVideo(filePath: string): Promise<ShortsProbeResult>;
+    exportCut(req: ShortsExportRequest): Promise<ShortsExportResult>;
+    onExportProgress(listener: (event: ShortsExportProgressEvent) => void): () => void;
   };
   dialog: {
     openFile(options: { title?: string; filters?: DialogFileFilter[]; defaultPath?: string }): Promise<string | null>;

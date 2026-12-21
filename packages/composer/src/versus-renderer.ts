@@ -283,6 +283,7 @@ function resolveBackgroundFile(
 export interface ComposeVersusOptions {
   assetsRoot: string;
   previewMode?: boolean;
+  resolution?: { width: number; height: number };
 }
 
 const BADGE_ORDER_LEFT: PlaystyleInput[] = ["keyboard", "mouse", "tablet", "touch"];
@@ -1033,5 +1034,369 @@ export async function composeVersusThumbnail(
     scaleY: 1,
     channels: 4,
     hasAlpha: false
+  };
+}
+
+function drawSlantedParallelogramPath(
+  ctx: Canvas2DContext,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  skewDeg: number
+): void {
+  const slant = Math.min(w * 0.4, Math.tan((Math.abs(skewDeg) * Math.PI) / 180) * h);
+  const pts: Array<[number, number]> =
+    skewDeg < 0
+      ? [
+          [x + slant, y],
+          [x + w, y],
+          [x + w - slant, y + h],
+          [x, y + h]
+        ]
+      : [
+          [x, y],
+          [x + w - slant, y],
+          [x + w, y + h],
+          [x + slant, y + h]
+        ];
+  const r = Math.max(0, Math.min(radius, h * 0.25, w * 0.15));
+  ctx.beginPath();
+  if (r <= 0.25) {
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    ctx.lineTo(pts[1][0], pts[1][1]);
+    ctx.lineTo(pts[2][0], pts[2][1]);
+    ctx.lineTo(pts[3][0], pts[3][1]);
+    ctx.closePath();
+    return;
+  }
+  const midX = (pts[0][0] + pts[1][0]) / 2;
+  const midY = (pts[0][1] + pts[1][1]) / 2;
+  ctx.moveTo(midX, midY);
+  for (let i = 1; i <= 4; i++) {
+    const p1 = pts[i % 4];
+    const p2 = pts[(i + 1) % 4];
+    ctx.arcTo(p1[0], p1[1], p2[0], p2[1], r);
+  }
+  ctx.closePath();
+}
+
+export const SHORTS_VIDEO_SLOTS_1080X1920: VersusVideoSlots = {
+  left: { x: 20, y: 150, width: 1040, height: 780, cutoutY: 150, cutoutH: 780, radius: 0 },
+  right: { x: 20, y: 950, width: 1040, height: 780, cutoutY: 950, cutoutH: 780, radius: 0 }
+};
+
+export function getVersusShortsVideoSlots(resolution: { width: number; height: number }): VersusVideoSlots {
+  const sx = resolution.width / 1080;
+  const sy = resolution.height / 1920;
+  const scaleSlot = (s: VersusVideoSlot): VersusVideoSlot => {
+    const x = Math.round(s.x * sx);
+    const y = Math.round(s.y * sy);
+    let width = Math.round(s.width * sx);
+    let height = Math.round(s.height * sy);
+    if (width % 2 !== 0) width -= 1;
+    if (height % 2 !== 0) height -= 1;
+    return {
+      x,
+      y,
+      width,
+      height,
+      cutoutY: s.cutoutY * sy,
+      cutoutH: s.cutoutH * sy,
+      radius: s.radius * sx
+    };
+  };
+  return {
+    left: scaleSlot(SHORTS_VIDEO_SLOTS_1080X1920.left),
+    right: scaleSlot(SHORTS_VIDEO_SLOTS_1080X1920.right)
+  };
+}
+
+export async function composeVersusShortsOverlay(
+  rawContext: VersusRenderContext,
+  options: ComposeVersusOptions
+): Promise<ComposedResult> {
+  const versusContext = VersusRenderContextSchema.parse(rawContext);
+  await registerAssetsFonts(options.assetsRoot);
+
+  const width = options.resolution?.width ?? 1080;
+  const height = options.resolution?.height ?? 1920;
+  const sx = width / 1080;
+  const sy = height / 1920;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d") as unknown as Canvas2DContext;
+  ctx.clearRect(0, 0, width, height);
+
+  // 1. Background frame with two transparent 4:3 cutouts
+  const preset = versusContext.backgroundPreset;
+  const bgFile =
+    preset === "osutr_gray" ? "shorts_bg_dark_minimal.png" : "shorts_bg_osutr_default.png";
+  const bgPath = path.join(options.assetsRoot, "versus", bgFile);
+  const bgImg = await tryLoadImage(bgPath);
+  if (bgImg) {
+    ctx.drawImage(bgImg, 0, 0, width, height);
+  }
+
+  // 2. Preview placeholders when rendering live UI preview (no gameplay video behind)
+  if (options.previewMode) {
+    const slots = getVersusShortsVideoSlots({ width, height });
+    const drawSlotPreview = async (
+      slot: VersusVideoSlot,
+      label: string,
+      entry: VersusRenderContext["left"]
+    ) => {
+      ctx.save();
+      ctx.fillStyle = "rgba(18, 20, 24, 0.92)";
+      ctx.fillRect(slot.x, slot.y, slot.width, slot.height);
+      const mapBg = await tryLoadImage(entry.context.beatmap.backgroundPath);
+      if (mapBg) {
+        ctx.globalAlpha = 0.25;
+        drawCoverImage(ctx, mapBg, slot.x, slot.y, slot.width, slot.height);
+        ctx.globalAlpha = 1;
+      }
+      drawAutoText(ctx, label, {
+        x: slot.x + slot.width / 2,
+        y: slot.y + slot.height / 2 - 18 * sy,
+        maxWidth: slot.width * 0.85,
+        fontSize: Math.round(32 * sx),
+        minFontSize: 16,
+        fontFamily: BOLD_FONT,
+        weight: 700,
+        color: "#e9e4da",
+        align: "center"
+      });
+      const sub = `${Math.round(entry.context.score.pp)}pp · ${entry.context.score.accuracy.toFixed(2)}%`;
+      drawAutoText(ctx, sub, {
+        x: slot.x + slot.width / 2,
+        y: slot.y + slot.height / 2 + 24 * sy,
+        maxWidth: slot.width * 0.85,
+        fontSize: Math.round(24 * sx),
+        minFontSize: 12,
+        fontFamily: MEDIUM_FONT,
+        weight: 500,
+        color: "#a6a199",
+        align: "center"
+      });
+      ctx.restore();
+    };
+    await drawSlotPreview(slots.left, `ÜST (P1) · ${versusContext.left.context.player.username}`, versusContext.left);
+    await drawSlotPreview(slots.right, `ALT (P2) · ${versusContext.right.context.player.username}`, versusContext.right);
+  }
+
+  // 3. Draw P1 (top player, bottom-right of top viewport) & P2 (bottom player, top-left of bottom viewport) slanted avatars & flags
+  const drawSlantedAvatar = async (
+    avatarPath: string | null,
+    x: number,
+    y: number,
+    w: number,
+    h: number
+  ) => {
+    const img = await tryLoadImage(avatarPath);
+    ctx.save();
+    drawSlantedParallelogramPath(ctx, x * sx, y * sy, w * sx, h * sy, 8 * sx, -21.4);
+    ctx.clip();
+    if (img) {
+      drawCoverImage(ctx, img, x * sx, y * sy, w * sx, h * sy);
+    } else {
+      ctx.fillStyle = "#23292e";
+      ctx.fillRect(x * sx, y * sy, w * sx, h * sy);
+      drawAutoText(ctx, "osu!", {
+        x: (x + w / 2) * sx,
+        y: (y + h / 2) * sy,
+        maxWidth: w * 0.7 * sx,
+        fontSize: Math.round(28 * sx),
+        fontFamily: BOLD_FONT,
+        weight: 700,
+        color: "#e9e4da",
+        align: "center"
+      });
+    }
+    ctx.restore();
+  };
+
+  const drawSlantedFlag = async (
+    countryCode: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    borderColor: string
+  ) => {
+    const ccUpper = countryCode.toUpperCase();
+    const ccLower = countryCode.toLowerCase();
+    let flagImg: Image | null =
+      (await tryLoadImage(path.join(options.assetsRoot, "flags", `${ccLower}.png`))) ??
+      (await tryLoadImage(path.join(options.assetsRoot, "flags", `${ccUpper}.png`)));
+    if (!flagImg) {
+      const svgPath = [
+        path.join(options.assetsRoot, "flags", `${ccLower}.svg`),
+        path.join(options.assetsRoot, "flags", `${ccUpper}.svg`)
+      ].find((p) => existsSync(p));
+      if (svgPath) {
+        try {
+          const pngBuf = await sharp(svgPath)
+            .resize(Math.max(16, Math.round(w * sx * 3)), Math.max(12, Math.round(h * sy * 3)), {
+              fit: "cover"
+            })
+            .png()
+            .toBuffer();
+          flagImg = await loadImage(pngBuf);
+        } catch {
+          flagImg = null;
+        }
+      }
+    }
+    ctx.save();
+    drawSlantedParallelogramPath(ctx, x * sx, y * sy, w * sx, h * sy, 3 * sx, -21.4);
+    ctx.save();
+    ctx.clip();
+    if (flagImg) {
+      drawCoverImage(ctx, flagImg, x * sx, y * sy, w * sx, h * sy);
+    } else {
+      ctx.fillStyle = "#2a3040";
+      ctx.fillRect(x * sx, y * sy, w * sx, h * sy);
+      drawAutoText(ctx, ccUpper, {
+        x: (x + w / 2) * sx,
+        y: (y + h / 2) * sy,
+        maxWidth: w * 0.9 * sx,
+        fontSize: Math.round(13 * sx),
+        fontFamily: BOLD_FONT,
+        weight: 700,
+        color: "#e9e4da",
+        align: "center"
+      });
+    }
+    ctx.restore();
+    ctx.lineWidth = Math.max(1, 2 * sx);
+    ctx.strokeStyle = borderColor;
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  await drawSlantedAvatar(versusContext.left.context.player.avatarPath, 881, 810, 161, 102);
+  await drawSlantedAvatar(versusContext.right.context.player.avatarPath, 40, 969, 161, 102);
+
+  // 4. Composite cleaned static foreground (bezels, name bars, PP pills, bottom-right logo)
+  const fgPath = path.join(options.assetsRoot, "versus", "shorts_overlay_fg.png");
+  const fgImg = await tryLoadImage(fgPath);
+  if (fgImg) {
+    ctx.drawImage(fgImg, 0, 0, width, height);
+  }
+
+  // 4b. Draw player flags above the name bars matching the broadcast reference
+  await drawSlantedFlag(versusContext.left.context.player.countryCode, 842, 854, 43, 27, "#e9e4da");
+  await drawSlantedFlag(versusContext.right.context.player.countryCode, 211, 972, 43, 27, "#e30d40");
+
+  // 5. Player usernames (P1 inside cream bar, P2 inside dark bar)
+  drawAutoText(ctx, versusContext.left.context.player.username, {
+    x: 730 * sx,
+    y: 884 * sy,
+    maxWidth: 210 * sx,
+    fontSize: Math.round(26 * sx),
+    minFontSize: Math.round(14 * sx),
+    fontFamily: MEDIUM_FONT,
+    weight: 500,
+    color: "#23292e",
+    align: "center"
+  });
+
+  drawAutoText(ctx, versusContext.right.context.player.username, {
+    x: 362 * sx,
+    y: 1002 * sy,
+    maxWidth: 210 * sx,
+    fontSize: Math.round(26 * sx),
+    minFontSize: Math.round(14 * sx),
+    fontFamily: MEDIUM_FONT,
+    weight: 500,
+    color: "#e9e4da",
+    align: "center"
+  });
+
+  const pngBuffer = canvas.toBuffer("image/png");
+  return {
+    pngBuffer,
+    width,
+    height,
+    scaleX: sx,
+    scaleY: sy,
+    channels: 4,
+    hasAlpha: !options.previewMode
+  };
+}
+
+export interface ComposeShortsOutroOptions {
+  width?: number;
+  height?: number;
+  line1?: string;
+  accentText?: string;
+  line2Suffix?: string;
+  assetsRoot: string;
+}
+
+export async function composeShortsOutroCaption(
+  options: ComposeShortsOutroOptions
+): Promise<ComposedResult> {
+  await registerAssetsFonts(options.assetsRoot);
+
+  const width = options.width ?? 1080;
+  const height = options.height ?? 1920;
+  const s = width / 1080;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d") as unknown as Canvas2DContext;
+  ctx.clearRect(0, 0, width, height);
+
+  const line1 = (options.line1 ?? "Kapışmanın devamı").trim();
+  const accentText = (options.accentText ?? "YouTube").trim();
+  const line2Suffix = (options.line2Suffix ?? "kanalımızda!").trim();
+  const fontSize = Math.round(56 * s);
+  const lineGap = Math.round(68 * s);
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.font = `700 ${fontSize}px ${BOLD_FONT}`;
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
+  ctx.shadowBlur = Math.round(22 * s);
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = Math.round(4 * s);
+
+  // Line 1 centered
+  if (line1) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#F3EFE7";
+    ctx.fillText(line1, width / 2, cy - lineGap / 2);
+  }
+
+  // Line 2: "<accentText> <line2Suffix>" measured together for dead-center alignment
+  const spacer = accentText && line2Suffix ? " " : "";
+  const wAccent = accentText ? ctx.measureText(accentText).width : 0;
+  const wSpace = spacer ? ctx.measureText(spacer).width : 0;
+  const wSuffix = line2Suffix ? ctx.measureText(line2Suffix).width : 0;
+  const totalW = wAccent + wSpace + wSuffix;
+  let cursorX = width / 2 - totalW / 2;
+  const line2Y = line1 ? cy + lineGap / 2 : cy;
+
+  ctx.textAlign = "left";
+  if (accentText) {
+    ctx.fillStyle = "#E41B42";
+    ctx.fillText(accentText, cursorX, line2Y);
+    cursorX += wAccent + wSpace;
+  }
+  if (line2Suffix) {
+    ctx.fillStyle = "#F3EFE7";
+    ctx.fillText(line2Suffix, cursorX, line2Y);
+  }
+  ctx.restore();
+
+  const pngBuffer = canvas.toBuffer("image/png");
+  return {
+    pngBuffer,
+    width,
+    height,
+    scaleX: s,
+    scaleY: s,
+    channels: 4,
+    hasAlpha: true
   };
 }

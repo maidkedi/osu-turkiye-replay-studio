@@ -51,3 +51,8 @@ Packaged separately under `resources/runtime/bin/py-renderers/` and invoked as e
 - Upstream: `https://github.com/astral-sh/python-build-standalone` (release `20261215`)
 - License: Python Software Foundation License Version 2 (PSF-2.0)
 - Bundled Python packages (`moderngl`, `osrparse`, `Pillow`, `numpy`, `soundfile`) retain their respective upstream licenses inside `site-packages`.
+
+## Archivo Expanded (Akademi Presets Fallback Font)
+- Upstream: `https://github.com/Omnibus-Type/Archivo` (`fonts/ttf/ArchivoExpanded-*.ttf`)
+- License: SIL Open Font License 1.1 (OFL-1.1)
+- Usage: Bundled under `assets/fonts/` as the open-source expanded neo-grotesque fallback for `HelveticaNeueLT Pro 53 Ex` in the Akademi thumbnail and HUD presets.

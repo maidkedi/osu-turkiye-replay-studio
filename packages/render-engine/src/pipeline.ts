@@ -45,6 +45,35 @@ export function slugifyRenderJob(context: RenderContext, explicitSlug?: string):
   return sanitized.length > 0 ? sanitized : "render";
 }
 
+function mergeDanserOverrides(
+  base: Record<string, unknown> | undefined,
+  override: Record<string, unknown> | undefined
+): Record<string, unknown> | undefined {
+  if (!base && !override) return undefined;
+  const out: Record<string, unknown> = base ? JSON.parse(JSON.stringify(base)) : {};
+  const apply = (target: Record<string, unknown>, src: Record<string, unknown>): void => {
+    for (const [key, value] of Object.entries(src)) {
+      if (value === undefined) continue;
+      if (
+        typeof value === "object" &&
+        value !== null &&
+        !Array.isArray(value) &&
+        typeof target[key] === "object" &&
+        target[key] !== null &&
+        !Array.isArray(target[key])
+      ) {
+        apply(target[key] as Record<string, unknown>, value as Record<string, unknown>);
+      } else if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+        target[key] = JSON.parse(JSON.stringify(value));
+      } else {
+        target[key] = value;
+      }
+    }
+  };
+  if (override) apply(out, override);
+  return out;
+}
+
 export interface ExecuteRenderJobOptions {
   request: RenderJobRequest;
   settings: AppSettings;
@@ -140,6 +169,17 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
     settings.osuSongsDir
   );
 
+  // Load HUD template early so template-level danserOverrides apply during danser pass 1.
+  const hudTemplatePath = req.hudTemplatePath
+    ?? path.join(options.assetsRoot, "templates", "hud_default.json");
+  const hudTemplateRaw = await readFile(hudTemplatePath, "utf-8");
+  const hudTemplate = TemplateSchema.parse(JSON.parse(hudTemplateRaw));
+
+  const effectiveDanserOverrides = mergeDanserOverrides(
+    hudTemplate.danserOverrides,
+    req.danserOverrides
+  );
+
   const patched = await createPatchedDanserConfig({
     jobId: req.jobId,
     baseRenderConfigPath: settings.renderConfigPath,
@@ -154,7 +194,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
       settings.preferredEncoder === "h264_nvenc" ||
       (settings.preferredEncoder === "auto" && process.platform === "win32"),
     resolutionOverride: req.resolutionOverride,
-    danserOverrides: req.danserOverrides
+    danserOverrides: effectiveDanserOverrides
   });
 
   emitStage("unpacking_skin", 100, 15, "Skin and config prepared.");
@@ -258,12 +298,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
 
     const overlays: FfmpegOverlayInputSpec[] = [];
 
-    // HUD template
-    const hudTemplatePath = req.hudTemplatePath
-      ?? path.join(options.assetsRoot, "templates", "hud_default.json");
-    const hudTemplateRaw = await readFile(hudTemplatePath, "utf-8");
-    const hudTemplate = TemplateSchema.parse(JSON.parse(hudTemplateRaw));
-
+    // HUD template (already loaded & parsed before danser pass 1)
     const hudVideoResolution = { width: probed.width, height: probed.height };
     const hudComposed = await composeTemplate(hudTemplate, context, {
       assetsRoot: options.assetsRoot,

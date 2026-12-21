@@ -1,9 +1,10 @@
-import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from "react";
+import { Component, type ErrorInfo, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Layers,
   LayoutDashboard,
   ListVideo,
+  Scissors,
   Settings,
   Swords
 } from "lucide-react";
@@ -12,12 +13,13 @@ import osutrLogo from "./assets/osutr-logo.svg";
 import type { JobRecord } from "./shared/ipc";
 import { DashboardView } from "./features/dashboard/DashboardView";
 import { VersusView } from "./features/versus/VersusView";
+import { ShortsEditorView } from "./features/shorts/ShortsEditorView";
 import { QueuePanel } from "./features/queue/QueuePanel";
 import { TemplateStudioView } from "./features/studio/TemplateStudioView";
 import { SettingsView } from "./features/settings/SettingsView";
 import { UltraSimpleView } from "./features/simple/UltraSimpleView";
 
-type TabId = "dashboard" | "versus" | "queue" | "studio" | "settings";
+type TabId = "dashboard" | "versus" | "shorts" | "queue" | "studio" | "settings";
 
 interface NavItem {
   id: TabId;
@@ -28,6 +30,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", label: "Tekli render", icon: LayoutDashboard },
   { id: "versus", label: "1v1 karşılaştırma", icon: Swords },
+  { id: "shorts", label: "Shorts Editör", icon: Scissors },
   { id: "queue", label: "Kuyruk", icon: ListVideo },
   { id: "studio", label: "Template Studio", icon: Layers },
   { id: "settings", label: "Ayarlar", icon: Settings }
@@ -84,9 +87,17 @@ class TabErrorBoundary extends Component<
 export function App() {
   const [activeTab, setActiveTab] = useState<TabId>("dashboard");
   const [studioTemplateId, setStudioTemplateId] = useState<string | null>(null);
+  const [shortsVideoPath, setShortsVideoPath] = useState<string | null>(null);
   const [bootstrapStatus, setBootstrapStatus] = useState<BootstrapStatus | null>(null);
   const [activeJobCount, setActiveJobCount] = useState<number>(0);
   const [appSettings, setAppSettings] = useState<AppSettings | null>(null);
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     const api = window.osuStudio;
@@ -135,6 +146,13 @@ export function App() {
     setActiveTab("studio");
   };
 
+  const handleOpenShortsEditor = (videoPath?: string | null) => {
+    if (videoPath) {
+      setShortsVideoPath(videoPath);
+    }
+    setActiveTab("shorts");
+  };
+
   const handleExitUltraSimple = async () => {
     if (!appSettings || !window.osuStudio?.settings?.save) {
       setAppSettings((prev) => (prev ? { ...prev, ultraSimpleMode: false } : prev));
@@ -171,12 +189,12 @@ export function App() {
         <div className="flex h-14 items-center gap-3 border-b border-[rgba(233,228,218,0.08)] px-4">
           <img
             src={osutrLogo}
-            alt="osu!Türkiye"
+            alt="osu!türkiye"
             className="h-7 w-7 shrink-0 object-contain"
           />
           <div className="min-w-0 leading-tight">
             <div className="truncate text-[13px] font-semibold text-[#E9E4DA]">
-              osu!Türkiye
+              osu!türkiye
             </div>
             <div className="truncate text-[11px] text-[#6F6B64]">
               Replay Studio
@@ -251,7 +269,7 @@ export function App() {
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#141619]">
-        <div className="h-full overflow-y-auto">
+        <div ref={mainScrollRef} className="h-full overflow-y-auto">
           <TabErrorBoundary resetKey={activeTab}>
             {activeTab === "dashboard" && (
               <DashboardView
@@ -260,9 +278,17 @@ export function App() {
               />
             )}
             {activeTab === "versus" && (
-              <VersusView onNavigateToQueue={handleNavigateToQueue} />
+              <VersusView
+                onNavigateToQueue={handleNavigateToQueue}
+                onOpenShortsEditor={handleOpenShortsEditor}
+              />
             )}
-            {activeTab === "queue" && <QueuePanel />}
+            {activeTab === "shorts" && (
+              <ShortsEditorView initialVideoPath={shortsVideoPath} />
+            )}
+            {activeTab === "queue" && (
+              <QueuePanel onOpenShortsEditor={(videoPath) => handleOpenShortsEditor(videoPath)} />
+            )}
             {activeTab === "studio" && (
               <TemplateStudioView initialTemplateId={studioTemplateId} />
             )}

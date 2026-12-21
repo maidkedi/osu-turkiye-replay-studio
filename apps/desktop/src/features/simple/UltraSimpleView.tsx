@@ -593,7 +593,7 @@ export function UltraSimpleView({
           </button>
           <span className="h-4 w-px bg-[rgba(233,228,218,0.1)]" />
           <div className="hidden items-center gap-2 sm:flex">
-            <img src={osutrLogo} alt="osu!Türkiye" className="h-5 w-5 object-contain" />
+            <img src={osutrLogo} alt="osu!türkiye" className="h-5 w-5 object-contain" />
             <span className="text-xs font-medium text-[#A6A199]">Aşırı basit mod</span>
           </div>
         </div>
@@ -697,7 +697,8 @@ export function UltraSimpleView({
                         setSelectedSkinName(e.target.value);
                         if (e.target.value) setOskFilePath(null);
                       }}
-                      className="studio-select h-7 w-full"
+                      title={selectedSkinName || "Varsayılan skin"}
+                      className="studio-select h-7 w-full min-w-0 flex-1"
                     >
                       <option value="">Varsayılan skin</option>
                       {availableSkins.map((skin) => (
@@ -750,7 +751,8 @@ export function UltraSimpleView({
                         setRightSelectedSkinName(e.target.value);
                         if (e.target.value) setRightOskFilePath(null);
                       }}
-                      className="studio-select h-7 w-full"
+                      title={rightSelectedSkinName || "Varsayılan skin"}
+                      className="studio-select h-7 w-full min-w-0 flex-1"
                     >
                       <option value="">Varsayılan skin</option>
                       {availableSkins.map((skin) => (
@@ -869,7 +871,7 @@ export function UltraSimpleView({
               }}
               onClear={() => setOskFilePath(null)}
               footer={
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <select
                     value={selectedSkinName}
                     disabled={isBusy}
@@ -877,8 +879,12 @@ export function UltraSimpleView({
                       setSelectedSkinName(e.target.value);
                       if (e.target.value) setOskFilePath(null);
                     }}
+                    title={
+                      selectedSkinName ||
+                      (oskFilePath ? "Özel .osk seçili" : "Kurulu skin seçin (zorunlu)")
+                    }
                     aria-label="Kurulu skin seç"
-                    className="studio-select h-7 flex-1"
+                    className="studio-select h-7 w-full min-w-0 flex-1"
                   >
                     <option value="">
                       {oskFilePath ? "Özel .osk seçili" : "Kurulu skin seçin (zorunlu)"}

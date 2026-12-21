@@ -115,7 +115,65 @@ export async function exportTemplateBundle(
   const addedPaths = new Set<string>();
 
   const rewrittenLayers = [];
+  const bundleIconDirIfNeeded = async (iconDir: string | undefined): Promise<void> => {
+    if (!iconDir) return;
+    const safeDir = sanitizeZipRelative(iconDir);
+    if (!safeDir) return;
+    const absDir = path.resolve(options.assetsRoot, safeDir);
+    if (!existsSync(absDir) || !isInside(absDir, options.assetsRoot)) return;
+    const { readdir } = await import("node:fs/promises");
+    const entries = await readdir(absDir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      if (path.extname(entry.name).toLowerCase() !== ".png") continue;
+      const rel = sanitizeZipRelative(`${safeDir}/${entry.name}`);
+      if (!rel || addedPaths.has(rel)) continue;
+      const buf = await readFile(path.join(absDir, entry.name));
+      if (buf.length > MAX_ENTRY_BYTES) continue;
+      zip.addFile(`assets/${rel}`, buf);
+      assetChecksums[rel] = sha256Hex(buf);
+      addedPaths.add(rel);
+    }
+  };
+
   for (const layer of template.layers) {
+    if (layer.type === "static_png" && layer.src.includes("{{score.gameModeSlug}}")) {
+      const slugs = ["osu", "taiko", "catch", "mania"];
+      let relPattern: string | null = null;
+      for (const slug of slugs) {
+        const expanded = layer.src.replaceAll("{{score.gameModeSlug}}", slug);
+        const resolved = resolveTemplateAssetOnDisk(
+          expanded,
+          options.assetsRoot,
+          options.workspaceRoot
+        );
+        if (resolved) {
+          if (!addedPaths.has(resolved.bundleRel)) {
+            const buf = await readFile(resolved.diskPath);
+            if (buf.length <= MAX_ENTRY_BYTES) {
+              zip.addFile(`assets/${resolved.bundleRel}`, buf);
+              assetChecksums[resolved.bundleRel] = sha256Hex(buf);
+              addedPaths.add(resolved.bundleRel);
+            }
+          }
+          if (!relPattern) {
+            relPattern = resolved.bundleRel.replace(
+              new RegExp(`${slug}(\\.[^./]+)$`),
+              "{{score.gameModeSlug}}$1"
+            );
+          }
+        }
+      }
+      rewrittenLayers.push(relPattern ? { ...layer, src: relPattern } : layer);
+      continue;
+    }
+
+    if (layer.type === "mod_strip" || layer.type === "grade_icon") {
+      await bundleIconDirIfNeeded(layer.iconDir);
+      rewrittenLayers.push(layer);
+      continue;
+    }
+
     if (layer.type === "static_png" || layer.type === "image") {
       const resolved = resolveTemplateAssetOnDisk(
         layer.src,

@@ -18,7 +18,9 @@ import {
 } from "@osu-render/osu-data";
 import {
   composeVersusOverlay,
+  composeVersusShortsOverlay,
   composeVersusThumbnail,
+  getVersusShortsVideoSlots,
   getVersusVideoSlots
 } from "@osu-render/composer";
 import { resolveSkinSelection } from "./osk-manager.js";
@@ -212,10 +214,41 @@ export async function executeVersusRenderJob(
     settings.osuSongsDir
   );
 
-  const slots = getVersusVideoSlots(req.resolution);
+  const isShorts = req.layout === "shorts_9_16";
+  const slots = isShorts
+    ? getVersusShortsVideoSlots(req.resolution)
+    : getVersusVideoSlots(req.resolution);
   const nvencAvailable =
     settings.preferredEncoder === "h264_nvenc" ||
     (settings.preferredEncoder === "auto" && process.platform === "win32");
+
+  // Shorts default HUD placement: clean mini-viewports with PPCounter + HitCounter inside Layer1020 (P1 bottom-center) and Layer1019 (P2 top-center)
+  const shortsLeftDefaults = isShorts
+    ? {
+        Gameplay: {
+          Score: { Show: false },
+          Accuracy: { Show: false },
+          StrainGraph: { Show: false },
+          HitErrorMeter: { Show: false },
+          ScoreBoard: { Show: false },
+          PPCounter: { Show: true, XPosition: 400, YPosition: 724, Scale: 0.72, Align: "Right" },
+          HitCounter: { Show: true, XPosition: 422, YPosition: 727, Scale: 0.62, Spacing: 40, Align: "Left", Show300: false, ShowSliderBreaks: true }
+        }
+      }
+    : undefined;
+  const shortsRightDefaults = isShorts
+    ? {
+        Gameplay: {
+          Score: { Show: false },
+          Accuracy: { Show: false },
+          StrainGraph: { Show: false },
+          HitErrorMeter: { Show: false },
+          ScoreBoard: { Show: false },
+          PPCounter: { Show: true, XPosition: 600, YPosition: 50, Scale: 0.72, Align: "Right" },
+          HitCounter: { Show: true, XPosition: 622, YPosition: 53, Scale: 0.62, Spacing: 40, Align: "Left", Show300: false, ShowSliderBreaks: true }
+        }
+      }
+    : undefined;
 
   const [leftPatched, rightPatched] = await Promise.all([
     createPatchedDanserConfig({
@@ -234,7 +267,10 @@ export async function executeVersusRenderJob(
         height: slots.left.height,
         fps: req.resolution.fps
       },
-      danserOverrides: deepMergeOverrides(req.danserOverrides, req.leftDanserOverrides)
+      danserOverrides: deepMergeOverrides(
+        deepMergeOverrides(shortsLeftDefaults, req.danserOverrides),
+        req.leftDanserOverrides
+      )
     }),
     createPatchedDanserConfig({
       jobId: `${safeJobId}_right`,
@@ -252,7 +288,10 @@ export async function executeVersusRenderJob(
         height: slots.right.height,
         fps: req.resolution.fps
       },
-      danserOverrides: deepMergeOverrides(req.danserOverrides, req.rightDanserOverrides),
+      danserOverrides: deepMergeOverrides(
+        deepMergeOverrides(shortsRightDefaults, req.danserOverrides),
+        req.rightDanserOverrides
+      ),
       ...(req.audioMode === "stereo_hitsounds" ? { audioOverride: { musicVolume: 0 } } : {})
     })
   ]);
@@ -422,11 +461,17 @@ export async function executeVersusRenderJob(
 
     // ── Stage 4: composing_assets (65..75%) ─────────────────────────────
     emitStage("composing_assets", 0, 65, "1v1 overlay ve VS thumbnail oluşturuluyor…");
+    const overlayPromise = isShorts
+      ? composeVersusShortsOverlay(
+          { ...versusContext, resolution: req.resolution },
+          { assetsRoot: options.assetsRoot, resolution: req.resolution, previewMode: false }
+        )
+      : composeVersusOverlay(
+          { ...versusContext, resolution: req.resolution },
+          { assetsRoot: options.assetsRoot, previewMode: false }
+        );
     const [overlayComposed, thumbComposed] = await Promise.all([
-      composeVersusOverlay(
-        { ...versusContext, resolution: req.resolution },
-        { assetsRoot: options.assetsRoot, previewMode: false }
-      ),
+      overlayPromise,
       composeVersusThumbnail(versusContext, { assetsRoot: options.assetsRoot })
     ]);
     await Promise.all([

@@ -439,7 +439,7 @@ async function buildOverlayForeground(rawSvg: string): Promise<{
     </svg>`;
   const holeMask = await sharp(Buffer.from(holeSvg)).png().toBuffer();
 
-  // Render osu!Türkiye crimson logo cleanly inside bottom-right dark badge (1080p center ~1764,976 -> 2x)
+  // Render osu!türkiye crimson logo cleanly inside bottom-right dark badge (1080p center ~1764,976 -> 2x)
   const logoSvgPath = path.join(REPO_ROOT, "assets", "design_kit", "osutr_logo", "logo.svg");
   const logoSize = Math.round(138 * (OUT_W / 1920));
   const logoTmpPng = path.join(TMP_DIR, "osutr_logo.png");

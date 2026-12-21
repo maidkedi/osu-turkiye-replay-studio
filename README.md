@@ -1,13 +1,13 @@
-# osu!Türkiye Replay Studio
+# osu!türkiye Replay Studio
 
-osu! replay videoları, **osu!Türkiye HUD**, **YouTube Thumbnail** ve **1v1 Karşılaştırma** içerikleri üretmek için masaüstü uygulaması.
+osu! replay videoları, **osu!türkiye HUD**, **YouTube Thumbnail** ve **1v1 Karşılaştırma** içerikleri üretmek için masaüstü uygulaması.
 
 ## Kurulum (Son Kullanıcı)
 
 ### Windows
 1. Sağdaki **Releases** bölümünden `OsuTurkiyeReplayStudio-Setup-1.0.0.exe` dosyasını indirip çalıştırın.
 2. Yönetici izni gerekmez (kullanıcı klasörüne kurulur) ve masaüstü kısayolu otomatik oluşur.
-3. Ek kurulum gerekmez: **danser-go**, **FFmpeg / FFprobe**, **rosu-pp-202607 (WASM)**, **Metropolis** fontları, bayraklar, mod/grade ikonları ve osu!Türkiye şablonları paket içindedir.
+3. Ek kurulum gerekmez: **danser-go**, **FFmpeg / FFprobe**, **rosu-pp-202607 (WASM)**, **Metropolis** fontları, bayraklar, mod/grade ikonları ve osu!türkiye şablonları paket içindedir.
 4. NVIDIA ekran kartı varsa otomatik `h264_nvenc`, yoksa `libx264` (CPU) kodlayıcı kullanılır.
 5. osu! kuruluysa `%LOCALAPPDATA%\osu!` dizini otomatik bulunur; değilse harita mirror'lardan indirilir veya elle `.osz` bırakılabilir.
 
@@ -32,7 +32,7 @@ osu! replay videoları, **osu!Türkiye HUD**, **YouTube Thumbnail** ve **1v1 Kar
 ## Özellikler
 
 - **Temmuz 2026 PP Rework (`rosu-pp-202607`):** Çevrimdışı WASM PP & Star Rating motoru; Stable/Classic vs osu! lazer otomatik ayrımı ve elle `Auto / Stable / Lazer` seçimi.
-- **Tekli Render (Dashboard):** `.osr` bırakınca `osu!.db` / `Songs` taraması + mirror yedeği + osu! API v2 profil & rank çekimi, canlı `osu!Türkiye HUD` ve `osu!Türkiye Thumbnail` önizleme.
+- **Tekli Render (Dashboard):** `.osr` bırakınca `osu!.db` / `Songs` taraması + mirror yedeği + osu! API v2 profil & rank çekimi, canlı `osu!türkiye HUD` ve `osu!türkiye Thumbnail` önizleme.
 - **1v1 Karşılaştırma:** `1v1 overlay.cdr` tabanlı tam `4:3` çift replay kaydı (`PPCounter`, `HitCounter`, `StrainGraph` otomatik `4:3` konumlanır), `Sol / Sağ / Müzik Ortak + Stereo Hitsound` ses modu, `osu! API` `playstyle` ekipman rozetleri, arka plan seçici (`design_kit`) ve Figma tabanlı `1280×720` VS Thumbnail.
 - **Aşırı Basit Mod:** `.osutpl` / `Tekli / 1v1` hızlı render akışı, sadece yükleme çubuğu ve ETA.
 - **Sekme Bazlı Danser Ayarları GUI:** Tekli ve 1v1 sekmeleri için ayrı, aramalı, kategori bazlı `danser-go` ayar editörü (orijinal `config/Render.json` dosyası değiştirilmez).

@@ -7,18 +7,23 @@ import { BrowserWindow, dialog, ipcMain, shell } from "electron";
 import {
   BootstrapStatusSchema,
   RenderContextSchema,
+  ShortsExportRequestSchema,
   TemplateSchema,
   VersusRenderContextSchema,
   type AppSettings,
   type BootstrapStatus,
+  type ShortsExportRequest,
+  type ShortsExportResult,
   type Template
 } from "@osu-render/contracts";
 import {
   composeTemplate,
   composeVersusOverlay,
+  composeVersusShortsOverlay,
   composeVersusThumbnail,
   exportImageFormat
 } from "@osu-render/composer";
+import { exportShortsCut, probeVideoInfo } from "@osu-render/render-engine";
 import {
   buildRenderContextWithMeta,
   parseOsrFile,
@@ -47,7 +52,8 @@ import type {
   TemplateBundleInspectResult,
   TemplateSummary,
   VersusExportThumbnailRequest,
-  VersusPreviewRequest
+  VersusPreviewRequest,
+  ShortsProbeResult
 } from "../src/shared/ipc.js";
 import {
   exportTemplateBundle,
@@ -243,6 +249,20 @@ async function readAssetItem(
     sizeBytes: info.size,
     updatedAt: info.mtime.toISOString()
   };
+}
+
+const allowedMediaFiles = new Set<string>();
+
+export function registerAllowedMediaFile(filePath: string): string {
+  const resolved = path.resolve(filePath);
+  allowedMediaFiles.add(process.platform === "win32" ? resolved.toLowerCase() : resolved);
+  return `app-media://video?path=${encodeURIComponent(resolved)}`;
+}
+
+export function isAllowedMediaFile(filePath: string): boolean {
+  const resolved = path.resolve(filePath);
+  const key = process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  return allowedMediaFiles.has(key);
 }
 
 export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } {
@@ -567,10 +587,16 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
       const composed =
         req.kind === "thumbnail"
           ? await composeVersusThumbnail(context, { assetsRoot: roots.assetsRoot })
-          : await composeVersusOverlay(context, {
-              assetsRoot: roots.assetsRoot,
-              previewMode: true
-            });
+          : req.layout === "shorts_9_16"
+            ? await composeVersusShortsOverlay(context, {
+                assetsRoot: roots.assetsRoot,
+                resolution: { width: 1080, height: 1920 },
+                previewMode: true
+              })
+            : await composeVersusOverlay(context, {
+                assetsRoot: roots.assetsRoot,
+                previewMode: true
+              });
 
       const format = req.format ?? "png";
       let outBuffer = composed.pngBuffer;
@@ -1219,6 +1245,58 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
       };
       const result = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
       return result.canceled || !result.filePath ? null : result.filePath;
+    }
+  );
+
+  ipcMain.handle(
+    "shorts:probeVideo",
+    async (_event, filePath: string): Promise<ShortsProbeResult> => {
+      if (typeof filePath !== "string" || filePath.trim().length === 0) {
+        throw new Error("Video dosyası yolu boş.");
+      }
+      const resolved = path.resolve(filePath);
+      const ext = path.extname(resolved).toLowerCase();
+      if (![".mp4", ".mkv", ".mov", ".webm"].includes(ext)) {
+        throw new Error(`Desteklenmeyen video uzantısı: ${ext}`);
+      }
+      const settings = await loadSettings(roots);
+      const info = await stat(resolved);
+      const probed = await probeVideoInfo(settings.ffprobeBinPath, resolved);
+      const mediaUrl = registerAllowedMediaFile(resolved);
+      return {
+        filePath: resolved,
+        mediaUrl,
+        durationSec: probed.durationSec,
+        width: probed.width,
+        height: probed.height,
+        fps: probed.fps,
+        hasAudio: probed.hasAudio,
+        bytes: info.size
+      };
+    }
+  );
+
+  ipcMain.handle(
+    "shorts:exportCut",
+    async (event, rawReq: ShortsExportRequest): Promise<ShortsExportResult> => {
+      const req = ShortsExportRequestSchema.parse(rawReq);
+      const settings = await loadSettings(roots);
+      const res = await exportShortsCut({
+        inputVideoPath: req.inputVideoPath,
+        outputVideoPath: req.outputVideoPath,
+        ffmpegBinPath: settings.ffmpegBinPath,
+        ffprobeBinPath: settings.ffprobeBinPath,
+        assetsRoot: roots.assetsRoot,
+        segments: req.segments,
+        outro: req.outro,
+        preferredEncoder:
+          req.preferredEncoder === "auto" ? settings.preferredEncoder : req.preferredEncoder,
+        onProgress: (percent, message) => {
+          event.sender.send("shorts:exportProgress", { percent, message });
+        }
+      });
+      registerAllowedMediaFile(res.outputVideoPath);
+      return res;
     }
   );
 

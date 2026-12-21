@@ -418,6 +418,7 @@ export class RenderJobQueue {
           outputDir: job.outputDir,
           slug: payload.slug,
           audioMode: payload.audioMode,
+          layout: payload.layout ?? "landscape_16_9",
           statsSource: payload.statsSource,
           backgroundPreset: payload.backgroundPreset,
           customBackgroundPath: payload.customBackgroundPath ?? null,

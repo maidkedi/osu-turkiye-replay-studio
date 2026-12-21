@@ -8,3 +8,5 @@ export * from "./ffmpeg-compositor.js";
 export * from "./ffmpeg-versus-compositor.js";
 export * from "./pipeline.js";
 export * from "./versus-pipeline.js";
+export * from "./shorts-timeline.js";
+export * from "./shorts-exporter.js";

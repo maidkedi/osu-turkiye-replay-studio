@@ -9,6 +9,7 @@ import {
   ListChecks,
   Loader2,
   OctagonX,
+  Scissors,
   Terminal,
   Trash2,
   XCircle
@@ -18,6 +19,7 @@ import type { JobLogEntry, JobRecord } from "../../shared/ipc";
 
 export interface QueuePanelProps {
   compact?: boolean;
+  onOpenShortsEditor?: (videoPath: string) => void;
 }
 
 interface StageStep {
@@ -204,7 +206,7 @@ function StageProgressBar({ job }: StageBarProps): ReactElement {
   );
 }
 
-export function QueuePanel({ compact = false }: QueuePanelProps): ReactElement {
+export function QueuePanel({ compact = false, onOpenShortsEditor }: QueuePanelProps): ReactElement {
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -456,6 +458,18 @@ export function QueuePanel({ compact = false }: QueuePanelProps): ReactElement {
                           <OctagonX className="h-3.5 w-3.5" />
                         )}
                         İptal Et
+                      </button>
+                    )}
+
+                    {job.status === "completed" && job.manifest?.outputs?.finalVideoPath && onOpenShortsEditor && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenShortsEditor(job.manifest!.outputs.finalVideoPath)}
+                        title="Videoyu Shorts Editör'de aç"
+                        className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#E41B42]/40 bg-[#E41B42]/10 px-2.5 text-xs font-medium text-[#E9E4DA] transition-colors hover:bg-[#E41B42]/20"
+                      >
+                        <Scissors className="h-3.5 w-3.5 text-[#E41B42]" />
+                        Shorts Editör'de Aç
                       </button>
                     )}
 
