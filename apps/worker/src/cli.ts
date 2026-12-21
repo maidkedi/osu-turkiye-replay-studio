@@ -234,8 +234,10 @@ async function handleServeCommand(args: string[]): Promise<void> {
   const { values } = parseArgs({
     args,
     options: {
-      host: { type: "string", default: process.env.HOST ?? "0.0.0.0" },
+      host: { type: "string", default: process.env.HOST ?? "127.0.0.1" },
       port: { type: "string", default: process.env.PORT ?? "4170" },
+      "api-key": { type: "string" },
+      "allow-unauthenticated": { type: "boolean", default: false },
       help: { type: "boolean", short: "h" }
     },
     strict: true
@@ -246,13 +248,18 @@ async function handleServeCommand(args: string[]): Promise<void> {
     return;
   }
 
-  const host = values.host ?? "0.0.0.0";
+  const host = values.host ?? "127.0.0.1";
   const port = Number(values.port ?? "4170");
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error(`Invalid --port "${values.port}". Expected integer 0..65535.`);
   }
 
-  const server = buildServer({ logger: true });
+  const server = buildServer({
+    logger: true,
+    host,
+    apiKey: values["api-key"],
+    allowUnauthenticated: Boolean(values["allow-unauthenticated"])
+  });
 
   let shuttingDown = false;
   const shutdown = async (signal: NodeJS.Signals) => {

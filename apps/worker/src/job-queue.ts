@@ -86,6 +86,7 @@ export class WorkerJobQueue {
   private readonly entries = new Map<string, InternalJobEntry>();
   private readonly pendingIds: string[] = [];
   private activeJobId: string | null = null;
+  private activeRunPromise: Promise<void> | null = null;
   private pumping = false;
 
   constructor(options: WorkerJobQueueOptions) {
@@ -189,7 +190,7 @@ export class WorkerJobQueue {
     };
   }
 
-  shutdown(): void {
+  async shutdown(timeoutMs = 5000): Promise<void> {
     while (this.pendingIds.length > 0) {
       const id = this.pendingIds.shift();
       if (id) {
@@ -198,6 +199,15 @@ export class WorkerJobQueue {
     }
     if (this.activeJobId) {
       this.cancelJob(this.activeJobId);
+    }
+    if (this.activeRunPromise) {
+      await Promise.race([
+        this.activeRunPromise.catch(() => {}),
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, timeoutMs);
+          timer.unref();
+        })
+      ]);
     }
   }
 
@@ -218,9 +228,12 @@ export class WorkerJobQueue {
         }
 
         this.activeJobId = nextId;
+        const runPromise = this.runEntry(entry);
+        this.activeRunPromise = runPromise;
         try {
-          await this.runEntry(entry);
+          await runPromise;
         } finally {
+          this.activeRunPromise = null;
           this.activeJobId = null;
         }
       }

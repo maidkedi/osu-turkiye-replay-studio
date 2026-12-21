@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { composeShortsOutroCaption } from "@osu-render/composer";
+import { killProcessTree } from "./process-utils.js";
 import { probeVideoInfo } from "./timing.js";
 import { getShortsTotalDuration, type ShortsSegment } from "./shorts-timeline.js";
 
@@ -52,16 +53,16 @@ function runFfmpeg(
   onProgress?: (percent: number, message: string) => void
 ): Promise<{ code: number; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(ffmpegBinPath, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(ffmpegBinPath, args, {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+      detached: process.platform !== "win32"
+    });
     let stderr = "";
     let lastPct = -1;
 
     const onAbort = () => {
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        // ignore
-      }
+      killProcessTree(child);
     };
     if (signal) {
       if (signal.aborted) {

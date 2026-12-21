@@ -22,9 +22,39 @@ export interface WorkerServerOptions {
   workspaceRoot?: string;
   assetsRoot?: string;
   settingsPath?: string;
+  host?: string;
   apiKey?: string;
+  allowUnauthenticated?: boolean;
   logger?: boolean;
   jobExecutor?: JobExecutor;
+}
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+
+export function isLoopbackHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return LOOPBACK_HOSTS.has(normalized);
+}
+
+function isPathInside(targetPath: string, rootDir: string): boolean {
+  const resolvedTarget = path.resolve(targetPath);
+  const resolvedRoot = path.resolve(rootDir);
+  if (process.platform === "win32") {
+    const t = resolvedTarget.toLowerCase();
+    const r = resolvedRoot.toLowerCase();
+    return t === r || t.startsWith(r + path.sep);
+  }
+  return resolvedTarget === resolvedRoot || resolvedTarget.startsWith(resolvedRoot + path.sep);
+}
+
+function isAllowedWorkerPath(candidate: string, allowedRoots: readonly string[]): boolean {
+  if (!candidate || candidate.includes("\0")) return false;
+  return allowedRoots.some((root) => {
+    const resolved = path.isAbsolute(candidate)
+      ? path.resolve(candidate)
+      : path.resolve(root, candidate);
+    return isPathInside(resolved, root);
+  });
 }
 
 export interface TemplateSummary {
@@ -151,6 +181,13 @@ export function buildServer(options: WorkerServerOptions = {}): FastifyInstance 
   const effectiveApiKey = (
     options.apiKey !== undefined ? options.apiKey : process.env.WORKER_API_KEY
   )?.trim() ?? "";
+  const bindHost = options.host ?? process.env.HOST ?? "127.0.0.1";
+
+  if (!isLoopbackHost(bindHost) && effectiveApiKey.length === 0 && !options.allowUnauthenticated) {
+    throw new Error(
+      `Refusing to bind unauthenticated worker server to non-loopback host "${bindHost}". Provide --api-key / WORKER_API_KEY or --allow-unauthenticated.`
+    );
+  }
 
   const queue = new WorkerJobQueue({
     workspaceRoot,
@@ -179,7 +216,7 @@ export function buildServer(options: WorkerServerOptions = {}): FastifyInstance 
   }
 
   app.addHook("onClose", async () => {
-    queue.shutdown();
+    await queue.shutdown();
   });
 
   app.get("/health", async () => {
@@ -278,7 +315,41 @@ export function buildServer(options: WorkerServerOptions = {}): FastifyInstance 
       });
     }
 
-    const job = queue.enqueue(parsed.data);
+    const data = parsed.data;
+    const allowedTemplateRoots = [assetsRoot, workspaceRoot];
+    const templateChecks: Array<[string, string | undefined]> = [
+      ["hudTemplatePath", data.hudTemplatePath],
+      ["thumbnailTemplatePath", data.thumbnailTemplatePath]
+    ];
+    for (const [field, val] of templateChecks) {
+      if (val !== undefined && !isAllowedWorkerPath(val, allowedTemplateRoots)) {
+        return reply.code(400).send({
+          error: "Invalid path",
+          message: `${field} must reside inside assetsRoot or workspaceRoot.`
+        });
+      }
+    }
+    if (data.extraOverlays) {
+      for (const overlayPath of data.extraOverlays) {
+        if (!isAllowedWorkerPath(overlayPath, allowedTemplateRoots)) {
+          return reply.code(400).send({
+            error: "Invalid path",
+            message: "extraOverlays entries must reside inside assetsRoot or workspaceRoot."
+          });
+        }
+      }
+    }
+    if (
+      data.rawVideoOverridePath !== undefined &&
+      !isAllowedWorkerPath(data.rawVideoOverridePath, [workspaceRoot])
+    ) {
+      return reply.code(400).send({
+        error: "Invalid path",
+        message: "rawVideoOverridePath must reside inside workspaceRoot."
+      });
+    }
+
+    const job = queue.enqueue(data);
     return reply.code(202).send({
       jobId: job.jobId,
       status: job.status,

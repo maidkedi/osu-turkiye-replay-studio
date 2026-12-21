@@ -565,7 +565,11 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
           settings.outputDir,
           `${safePlayer}_${template.id}_${Date.now()}.${ext}`
         );
+        if (!isPathInside(outputPath, settings.outputDir)) {
+          throw new Error("Geçersiz şablon çıktı yolu.");
+        }
       } else {
+        outputPath = path.resolve(outputPath);
         await mkdir(path.dirname(outputPath), { recursive: true });
       }
 

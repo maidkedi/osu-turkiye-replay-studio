@@ -152,4 +152,16 @@ describe("@osu-render/contracts", () => {
 
     expect(RenderManifestSchema).toBeDefined();
   });
+
+  it("rejects path traversal and unsafe characters in TemplateSchema.id", () => {
+    const base = {
+      purpose: "thumbnail" as const,
+      canvas: { width: 1280, height: 720 },
+      layers: []
+    };
+    expect(() => TemplateSchema.parse({ ...base, id: "osuturkiye_thumb-v1.0" })).not.toThrow();
+    for (const badId of ["../evil", "..", "foo/bar", "foo\\bar", "a b", "a..b"]) {
+      expect(() => TemplateSchema.parse({ ...base, id: badId })).toThrow();
+    }
+  });
 });

@@ -308,8 +308,17 @@ export type TemplatePurpose = z.infer<typeof TemplatePurposeSchema>;
 export const DanserOverridesSchema = z.record(z.string(), z.unknown());
 export type DanserOverrides = z.infer<typeof DanserOverridesSchema>;
 
+export const TemplateIdSchema = z
+  .string()
+  .min(1)
+  .regex(
+    /^[a-zA-Z0-9._-]+$/,
+    "Template id may only contain letters, numbers, '.', '_' or '-'"
+  )
+  .refine((value) => !value.includes(".."), "Template id cannot contain '..'");
+
 export const TemplateSchema = z.object({
-  id: z.string().min(1),
+  id: TemplateIdSchema,
   name: z.string().optional(),
   purpose: TemplatePurposeSchema,
   canvas: DimensionsSchema,

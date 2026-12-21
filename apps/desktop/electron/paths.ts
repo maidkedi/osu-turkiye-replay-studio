@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { chmod, copyFile, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -20,6 +20,19 @@ export interface AppRootsOptions {
   resourcesPath?: string;
   platform?: NodeJS.Platform;
   dataRootOverride?: string;
+  userDataPath?: string;
+}
+
+export function isDirectoryWritable(dirPath: string): boolean {
+  const probeFile = path.join(dirPath, `.write-probe-${process.pid}-${Date.now()}`);
+  try {
+    mkdirSync(dirPath, { recursive: true });
+    writeFileSync(probeFile, "", "utf8");
+    unlinkSync(probeFile);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export interface AppRoots {
@@ -174,6 +187,13 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
       path.join(exeDir, "resources");
     const runtimeRoot = path.join(resourcesPath, "runtime");
     const envDataDir = process.env.OSU_STUDIO_DATA_DIR?.trim();
+    const portableDataDir = path.join(exeDir, "data");
+    const fallbackUserDataDir = options.userDataPath?.trim()
+      ? path.resolve(options.userDataPath.trim())
+      : path.join(
+          process.env.APPDATA?.trim() || path.join(os.homedir(), "AppData", "Roaming"),
+          "OsuTurkiyeReplayStudio"
+        );
     const dataRoot = options.dataRootOverride?.trim()
       ? path.resolve(options.dataRootOverride.trim())
       : envDataDir
@@ -183,7 +203,9 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
               process.env.XDG_DATA_HOME?.trim() || path.join(os.homedir(), ".local", "share"),
               "OsuTurkiyeReplayStudio"
             )
-          : path.join(exeDir, "data");
+          : isDirectoryWritable(portableDataDir)
+            ? portableDataDir
+            : fallbackUserDataDir;
     const assetsRoot = path.join(dataRoot, "assets");
     const workspaceRoot = path.join(dataRoot, "workspace");
     const binRoot = path.join(runtimeRoot, "bin");

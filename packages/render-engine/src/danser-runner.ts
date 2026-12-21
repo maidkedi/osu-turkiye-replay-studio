@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { killProcessTree } from "./process-utils.js";
 
 export interface DanserPass1Options {
   danserBinPath: string;
@@ -63,26 +64,6 @@ class AbortError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AbortError";
-  }
-}
-
-function killProcessTree(pid: number): void {
-  if (process.platform === "win32") {
-    try {
-      spawn("taskkill", ["/PID", String(pid), "/T", "/F"], {
-        stdio: "ignore",
-        shell: false,
-        windowsHide: true
-      });
-    } catch {
-      // Best-effort kill; ignore failures.
-    }
-  } else {
-    try {
-      process.kill(pid, "SIGTERM");
-    } catch {
-      // Process may have already exited.
-    }
   }
 }
 
@@ -162,20 +143,16 @@ export async function runDanserPass1(
       env,
       shell: false,
       windowsHide: true,
+      detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"]
     });
 
     const logBuffer: string[] = [];
-    let childPid: number | undefined;
-
-    if (childProcess.pid) {
-      childPid = childProcess.pid;
-    }
 
     function onAbort(): void {
-      if (settled || !childPid) return;
+      if (settled) return;
       aborted = true;
-      killProcessTree(childPid);
+      killProcessTree(childProcess);
     }
 
     let abortListener: (() => void) | undefined;

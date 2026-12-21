@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { killProcessTree } from "./process-utils.js";
 
 export type PythonGameMode = 1 | 2 | 3;
 
@@ -201,6 +202,7 @@ export async function runPythonModeRenderPass(
     const proc = spawn(paths.pythonBinPath, args, {
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
+      detached: process.platform !== "win32",
       env: {
         ...process.env,
         [pathEnvKey]: nextPath,
@@ -212,11 +214,7 @@ export async function runPythonModeRenderPass(
     });
 
     const onAbort = () => {
-      try {
-        proc.kill("SIGTERM");
-      } catch {
-        // ignore
-      }
+      killProcessTree(proc);
     };
     if (options.signal) {
       if (options.signal.aborted) {

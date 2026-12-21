@@ -20,6 +20,7 @@ import { composeTemplate } from "@osu-render/composer";
 import { resolveSkinSelection } from "./osk-manager.js";
 import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
+import { probeNvencSupport } from "./process-utils.js";
 import { runDanserPass1 } from "./danser-runner.js";
 import {
   getEngineNameForMode,
@@ -160,47 +161,55 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
 
   // Prepare temp output directory for danser pass 1 intermediate files
   const tempOutputDir = path.join(req.outputDir, `_tmp_${req.jobId.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
-  await mkdir(tempOutputDir, { recursive: true });
+  let stagedSongs: Awaited<ReturnType<typeof stageSingleBeatmapSongsDir>> | null = null;
+  let patched: Awaited<ReturnType<typeof createPatchedDanserConfig>> | null = null;
 
-  // Stage only this beatmap folder so danser-cli never scans thousands of maps on startup.
-  const stagedSongs = await stageSingleBeatmapSongsDir(
-    context.beatmap.osuFilePath,
-    tempOutputDir,
-    settings.osuSongsDir
-  );
-
-  // Load HUD template early so template-level danserOverrides apply during danser pass 1.
-  const hudTemplatePath = req.hudTemplatePath
-    ?? path.join(options.assetsRoot, "templates", "hud_default.json");
-  const hudTemplateRaw = await readFile(hudTemplatePath, "utf-8");
-  const hudTemplate = TemplateSchema.parse(JSON.parse(hudTemplateRaw));
-
-  const effectiveDanserOverrides = mergeDanserOverrides(
-    hudTemplate.danserOverrides,
-    req.danserOverrides
-  );
-
-  const patched = await createPatchedDanserConfig({
-    jobId: req.jobId,
-    baseRenderConfigPath: settings.renderConfigPath,
-    danserDir: path.dirname(settings.danserBinPath),
-    osuSongsDir: stagedSongs.songsDir,
-    osuSkinsDir: settings.osuSkinsDir,
-    osuReplaysDir: settings.osuReplaysDir,
-    skinName: preparedSkin.skinName,
-    tempOutputDir,
-    platformProfile: req.platformProfile,
-    nvencAvailable:
-      settings.preferredEncoder === "h264_nvenc" ||
-      (settings.preferredEncoder === "auto" && process.platform === "win32"),
-    resolutionOverride: req.resolutionOverride,
-    danserOverrides: effectiveDanserOverrides
-  });
-
-  emitStage("unpacking_skin", 100, 15, "Skin and config prepared.");
-
-  // ── Stages 3–6 wrapped in try/finally for cleanup ────────────────────
+  // ── Preparation + Stages 3–6 wrapped in try/finally for guaranteed cleanup ──
   try {
+    await mkdir(tempOutputDir, { recursive: true });
+
+    // Stage only this beatmap folder so danser-cli never scans thousands of maps on startup.
+    stagedSongs = await stageSingleBeatmapSongsDir(
+      context.beatmap.osuFilePath,
+      tempOutputDir,
+      settings.osuSongsDir
+    );
+
+    // Load HUD template early so template-level danserOverrides apply during danser pass 1.
+    const hudTemplatePath = req.hudTemplatePath
+      ?? path.join(options.assetsRoot, "templates", "hud_default.json");
+    const hudTemplateRaw = await readFile(hudTemplatePath, "utf-8");
+    const hudTemplate = TemplateSchema.parse(JSON.parse(hudTemplateRaw));
+
+    const effectiveDanserOverrides = mergeDanserOverrides(
+      hudTemplate.danserOverrides,
+      req.danserOverrides
+    );
+
+    const nvencAvailable =
+      settings.preferredEncoder === "h264_nvenc"
+        ? true
+        : settings.preferredEncoder === "libx264"
+          ? false
+          : await probeNvencSupport(settings.ffmpegBinPath);
+
+    patched = await createPatchedDanserConfig({
+      jobId: req.jobId,
+      baseRenderConfigPath: settings.renderConfigPath,
+      danserDir: path.dirname(settings.danserBinPath),
+      osuSongsDir: stagedSongs.songsDir,
+      osuSkinsDir: settings.osuSkinsDir,
+      osuReplaysDir: settings.osuReplaysDir,
+      skinName: preparedSkin.skinName,
+      tempOutputDir,
+      platformProfile: req.platformProfile,
+      nvencAvailable,
+      resolutionOverride: req.resolutionOverride,
+      danserOverrides: effectiveDanserOverrides
+    });
+
+    emitStage("unpacking_skin", 100, 15, "Skin and config prepared.");
+
     let rawVideoPath: string;
 
     // Stage 3: danser_pass1 / python mode renderer (15..60%)
@@ -393,7 +402,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
       emitStage("ffmpeg_pass2", p, 70 + p * 0.29, `FFmpeg overlay: ${p.toFixed(1)}%`);
     });
 
-    await runFfmpegOverlayPass(
+    const usedEncoder = await runFfmpegOverlayPass(
       {
         ffmpegPath: settings.ffmpegBinPath,
         inputVideoPath: rawVideoPath,
@@ -404,6 +413,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
         fps: probed.fps,
         overlays,
         encoder: patched.encoder,
+        allowEncoderFallback: settings.preferredEncoder === "auto" && req.platformProfile === "auto",
         cq: 22,
         preset: patched.encoder === "h264_nvenc" ? "p5" : "veryfast",
         signal: options.signal
@@ -427,7 +437,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
       createdAt: new Date().toISOString(),
       durationMs: Math.max(0, Date.now() - startedAtMs),
       videoDurationSec: probed.durationSec,
-      encoder: patched.encoder,
+      encoder: usedEncoder,
       resolution: {
         width: probed.width,
         height: probed.height,
@@ -449,8 +459,8 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
 
     return manifest;
   } finally {
-    await patched.cleanup();
-    await stagedSongs.cleanup();
+    await patched?.cleanup();
+    await stagedSongs?.cleanup();
     await rm(tempOutputDir, { recursive: true, force: true }).catch(() => {});
   }
 }

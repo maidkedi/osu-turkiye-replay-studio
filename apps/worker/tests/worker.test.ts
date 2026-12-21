@@ -407,4 +407,51 @@ describe("@osu-render/worker HTTP API and queue", () => {
       platformProfile: "windows_nvenc"
     });
   });
+
+  it("W-1: refuses non-loopback host without apiKey unless allowUnauthenticated is set", async () => {
+    expect(() =>
+      buildServer({
+        workspaceRoot: REPO_ROOT,
+        assetsRoot: path.join(REPO_ROOT, "assets"),
+        host: "0.0.0.0",
+        apiKey: ""
+      })
+    ).toThrow(/non-loopback/i);
+
+    const withKey = buildServer({
+      workspaceRoot: REPO_ROOT,
+      assetsRoot: path.join(REPO_ROOT, "assets"),
+      host: "0.0.0.0",
+      apiKey: "test-key"
+    });
+    await withKey.close();
+
+    const withOptOut = buildServer({
+      workspaceRoot: REPO_ROOT,
+      assetsRoot: path.join(REPO_ROOT, "assets"),
+      host: "0.0.0.0",
+      apiKey: "",
+      allowUnauthenticated: true
+    });
+    await withOptOut.close();
+  });
+
+  it("W-2: POST /api/v1/jobs rejects template/overlay/rawVideo paths outside allowed roots", async () => {
+    const server = createServer();
+    const badPayloads = [
+      { replayPath: "C:/replays/a.osr", hudTemplatePath: "/etc/passwd" },
+      { replayPath: "C:/replays/a.osr", thumbnailTemplatePath: "../../../../secret.json" },
+      { replayPath: "C:/replays/a.osr", extraOverlays: ["C:/Windows/System32/evil.json"] },
+      { replayPath: "C:/replays/a.osr", rawVideoOverridePath: "C:/outside/video.mp4" }
+    ];
+
+    for (const payload of badPayloads) {
+      const res = await server.inject({
+        method: "POST",
+        url: "/api/v1/jobs",
+        payload
+      });
+      expect(res.statusCode).toBe(400);
+    }
+  });
 });

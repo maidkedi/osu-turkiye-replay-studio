@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, protocol } from "electron";
 import { serializeOsrBuffer } from "@osu-render/osu-data";
 import { isAllowedMediaFile, registerIpcHandlers } from "./ipc-handlers.js";
+import type { RenderJobQueue } from "./job-queue.js";
 import {
   ensureAppRuntimeLayout,
   fileExists,
@@ -22,6 +23,10 @@ const __dirname = path.dirname(__filename);
 
 const isSmokeTest = process.env.OSU_STUDIO_SMOKE_TEST === "1";
 const smokeOutPath = process.env.OSU_STUDIO_SMOKE_OUT?.trim() || null;
+let mainWindowRef: BrowserWindow | null = null;
+let activeQueueRef: RenderJobQueue | null = null;
+let shutdownCompleted = false;
+let shutdownInProgress = false;
 
 async function writeSmokeOutput(payload: Record<string, unknown>, isError = false): Promise<void> {
   const serialized = JSON.stringify(payload);
@@ -493,32 +498,67 @@ function createMainWindow(roots: AppRoots): BrowserWindow {
   return win;
 }
 
-app
-  .whenReady()
-  .then(async () => {
-    const roots = getAppRoots({
-      isPackaged: app.isPackaged,
-      appPath: app.getAppPath()
-    });
-    await ensureAppRuntimeLayout(roots);
-    registerAssetProtocol(roots);
-    registerMediaProtocol(roots);
-    registerIpcHandlers(roots);
-    createMainWindow(roots);
-
-    app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createMainWindow(roots);
-      }
-    });
-  })
-  .catch((err) => {
-    console.error("Uygulama başlatma hatası:", err);
-    dialog.showErrorBox(
-      "Başlatma hatası",
-      err instanceof Error ? err.message : String(err)
-    );
+const hasSingleInstanceLock = isSmokeTest ? true : app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    const target = mainWindowRef && !mainWindowRef.isDestroyed()
+      ? mainWindowRef
+      : BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
+    if (target) {
+      if (target.isMinimized()) target.restore();
+      target.show();
+      target.focus();
+    }
   });
+
+  app
+    .whenReady()
+    .then(async () => {
+      const roots = getAppRoots({
+        isPackaged: app.isPackaged,
+        appPath: app.getAppPath(),
+        userDataPath: app.getPath("userData")
+      });
+      await ensureAppRuntimeLayout(roots);
+      registerAssetProtocol(roots);
+      registerMediaProtocol(roots);
+      activeQueueRef = registerIpcHandlers(roots).queue;
+      mainWindowRef = createMainWindow(roots);
+
+      app.on("activate", () => {
+        if (BrowserWindow.getAllWindows().length === 0) {
+          mainWindowRef = createMainWindow(roots);
+        }
+      });
+    })
+    .catch((err) => {
+      console.error("Uygulama başlatma hatası:", err);
+      dialog.showErrorBox(
+        "Başlatma hatası",
+        err instanceof Error ? err.message : String(err)
+      );
+    });
+}
+
+app.on("before-quit", (event) => {
+  if (shutdownCompleted || !activeQueueRef) {
+    return;
+  }
+  event.preventDefault();
+  if (shutdownInProgress) {
+    return;
+  }
+  shutdownInProgress = true;
+  void activeQueueRef
+    .shutdown(5000)
+    .catch(() => {})
+    .finally(() => {
+      shutdownCompleted = true;
+      app.quit();
+    });
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

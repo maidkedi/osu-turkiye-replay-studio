@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import type { VersusAudioMode } from "@osu-render/contracts";
 import type { VersusVideoSlots } from "@osu-render/composer";
 import { parseFfmpegProgressChunk } from "./ffmpeg-compositor.js";
+import { killProcessTree } from "./process-utils.js";
 
 export interface FfmpegVersusPassOptions {
   ffmpegPath: string;
@@ -18,7 +19,9 @@ export interface FfmpegVersusPassOptions {
   audioMode: VersusAudioMode;
   hasLeftAudio?: boolean;
   hasRightAudio?: boolean;
+  muteRightAudio?: boolean;
   encoder?: "h264_nvenc" | "libx264";
+  allowEncoderFallback?: boolean;
   cq?: number;
   preset?: string;
   signal?: AbortSignal;
@@ -52,7 +55,7 @@ export function buildFfmpegVersusArgs(
   ];
 
   let audioArgs: string[];
-  if (options.audioMode === "stereo_hitsounds" && hasLeftAudio && hasRightAudio) {
+  if (options.audioMode === "stereo_hitsounds" && hasLeftAudio && hasRightAudio && !options.muteRightAudio) {
     // Player 1 carries music + hitsounds; Player 2 carries hitsounds-only (MusicVolume=0).
     // Gently pan Player 2's hitsounds to the right channel without clipping.
     filterParts.push(
@@ -61,6 +64,8 @@ export function buildFfmpegVersusArgs(
       `[a1][a2]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[aout]`
     );
     audioArgs = ["-map", "[vout]", "-map", "[aout]", "-c:a", "aac", "-b:a", "256k"];
+  } else if (options.audioMode === "stereo_hitsounds" && hasLeftAudio) {
+    audioArgs = ["-map", "[vout]", "-map", "1:a?", "-c:a", "copy"];
   } else if (options.audioMode === "right" && hasRightAudio) {
     audioArgs = ["-map", "[vout]", "-map", "2:a?", "-c:a", "copy"];
   } else if (hasLeftAudio) {
@@ -103,7 +108,7 @@ export function buildFfmpegVersusArgs(
   return args;
 }
 
-export function runFfmpegVersusPass(
+function runFfmpegVersusPassSingle(
   options: FfmpegVersusPassOptions,
   emitter?: EventEmitter
 ): Promise<void> {
@@ -111,7 +116,8 @@ export function runFfmpegVersusPass(
     const args = buildFfmpegVersusArgs(options);
     const child = spawn(options.ffmpegPath, args, {
       shell: false,
-      windowsHide: true
+      windowsHide: true,
+      detached: process.platform !== "win32"
     });
 
     let stderrTail = "";
@@ -120,14 +126,7 @@ export function runFfmpegVersusPass(
     const abortHandler = () => {
       if (aborted) return;
       aborted = true;
-      if (process.platform === "win32" && child.pid) {
-        spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
-          shell: false,
-          windowsHide: true
-        });
-      } else {
-        child.kill("SIGTERM");
-      }
+      killProcessTree(child);
     };
 
     if (options.signal) {
@@ -153,6 +152,9 @@ export function runFfmpegVersusPass(
     });
 
     child.on("error", (err) => {
+      if (options.signal) {
+        options.signal.removeEventListener("abort", abortHandler);
+      }
       reject(new Error(`Failed to spawn ffmpeg at "${options.ffmpegPath}": ${err.message}`));
     });
 
@@ -173,4 +175,28 @@ export function runFfmpegVersusPass(
       resolve();
     });
   });
+}
+
+export async function runFfmpegVersusPass(
+  options: FfmpegVersusPassOptions,
+  emitter?: EventEmitter
+): Promise<"h264_nvenc" | "libx264"> {
+  const requestedEncoder = options.encoder ?? "h264_nvenc";
+  try {
+    await runFfmpegVersusPassSingle({ ...options, encoder: requestedEncoder }, emitter);
+    return requestedEncoder;
+  } catch (err) {
+    if (
+      requestedEncoder === "h264_nvenc" &&
+      options.allowEncoderFallback &&
+      !(err instanceof Error && err.name === "AbortError")
+    ) {
+      await runFfmpegVersusPassSingle(
+        { ...options, encoder: "libx264", preset: "veryfast" },
+        emitter
+      );
+      return "libx264";
+    }
+    throw err;
+  }
 }

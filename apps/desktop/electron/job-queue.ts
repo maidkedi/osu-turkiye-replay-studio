@@ -76,6 +76,7 @@ export class RenderJobQueue {
   private readonly pending: QueuedItem[] = [];
   private activeJobId: string | null = null;
   private activeController: AbortController | null = null;
+  private activeRunPromise: Promise<void> | null = null;
   private pumpRunning = false;
 
   constructor(options: RenderJobQueueOptions) {
@@ -222,6 +223,27 @@ export class RenderJobQueue {
     return { ok: false };
   }
 
+  public async shutdown(timeoutMs = 5000): Promise<void> {
+    while (this.pending.length > 0) {
+      const next = this.pending.shift();
+      if (next) {
+        this.cancel(next.jobId);
+      }
+    }
+    if (this.activeJobId) {
+      this.cancel(this.activeJobId);
+    }
+    if (this.activeRunPromise) {
+      await Promise.race([
+        this.activeRunPromise.catch(() => {}),
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, timeoutMs);
+          timer.unref();
+        })
+      ]);
+    }
+  }
+
   public clearFinished(): { ok: boolean } {
     const terminal: ReadonlySet<RenderJobStage> = new Set(["completed", "cancelled", "failed"]);
     for (let i = this.jobOrder.length - 1; i >= 0; i--) {
@@ -249,10 +271,15 @@ export class RenderJobQueue {
         if (!job || job.status === "cancelled") {
           continue;
         }
-        if (next.kind === "versus") {
-          await this.runVersusJob(job, next.payload);
-        } else {
-          await this.runSingleJob(job, next.payload);
+        const runPromise =
+          next.kind === "versus"
+            ? this.runVersusJob(job, next.payload)
+            : this.runSingleJob(job, next.payload);
+        this.activeRunPromise = runPromise;
+        try {
+          await runPromise;
+        } finally {
+          this.activeRunPromise = null;
         }
       }
     } finally {

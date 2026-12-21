@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import type { Dimensions, OverlayTiming, PlacementAnchor, TemplatePlacement } from "@osu-render/contracts";
+import { killProcessTree } from "./process-utils.js";
 
 export interface OverlayInputSpec {
   pngPath: string;
@@ -20,6 +21,7 @@ export interface FfmpegPass2Options {
   fps?: number;
   overlays: readonly OverlayInputSpec[];
   encoder?: "h264_nvenc" | "libx264";
+  allowEncoderFallback?: boolean;
   cq?: number;
   preset?: string;
   signal?: AbortSignal;
@@ -184,7 +186,7 @@ export function parseFfmpegProgressChunk(chunk: string, totalDurationSec: number
   return null;
 }
 
-export function runFfmpegOverlayPass(
+function runFfmpegOverlayPassSingle(
   options: FfmpegPass2Options,
   emitter?: EventEmitter
 ): Promise<void> {
@@ -192,7 +194,8 @@ export function runFfmpegOverlayPass(
     const args = buildFfmpegOverlayArgs(options);
     const child = spawn(options.ffmpegPath, args, {
       shell: false,
-      windowsHide: true
+      windowsHide: true,
+      detached: process.platform !== "win32"
     });
 
     let stderrTail = "";
@@ -201,14 +204,7 @@ export function runFfmpegOverlayPass(
     const abortHandler = () => {
       if (aborted) return;
       aborted = true;
-      if (process.platform === "win32") {
-        spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
-          shell: false,
-          windowsHide: true
-        });
-      } else {
-        child.kill("SIGTERM");
-      }
+      killProcessTree(child);
     };
 
     if (options.signal) {
@@ -237,6 +233,9 @@ export function runFfmpegOverlayPass(
     });
 
     child.on("error", (err) => {
+      if (options.signal) {
+        options.signal.removeEventListener("abort", abortHandler);
+      }
       reject(new Error(`Failed to spawn ffmpeg at "${options.ffmpegPath}": ${err.message}`));
     });
 
@@ -261,4 +260,28 @@ export function runFfmpegOverlayPass(
       }
     });
   });
+}
+
+export async function runFfmpegOverlayPass(
+  options: FfmpegPass2Options,
+  emitter?: EventEmitter
+): Promise<"h264_nvenc" | "libx264"> {
+  const requestedEncoder = options.encoder ?? "h264_nvenc";
+  try {
+    await runFfmpegOverlayPassSingle({ ...options, encoder: requestedEncoder }, emitter);
+    return requestedEncoder;
+  } catch (err) {
+    if (
+      requestedEncoder === "h264_nvenc" &&
+      options.allowEncoderFallback &&
+      !(err instanceof Error && err.name === "AbortError")
+    ) {
+      await runFfmpegOverlayPassSingle(
+        { ...options, encoder: "libx264", preset: "veryfast" },
+        emitter
+      );
+      return "libx264";
+    }
+    throw err;
+  }
 }
