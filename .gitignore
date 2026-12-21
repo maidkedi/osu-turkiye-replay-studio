@@ -18,4 +18,3 @@ coverage/
 .env.*
 build-stage/
 release/
-/bin/*
