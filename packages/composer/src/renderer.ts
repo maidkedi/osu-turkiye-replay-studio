@@ -31,13 +31,13 @@ export interface ComposedResult {
   hasAlpha: boolean;
 }
 
-let fontsLoaded = false;
+const loadedFontDirs = new Set<string>();
 
 export async function registerAssetsFonts(assetsRoot?: string): Promise<void> {
-  if (fontsLoaded) return;
-  fontsLoaded = true;
   if (!assetsRoot) return;
-  const fontsDir = path.join(assetsRoot, "fonts");
+  const resolvedRoot = path.resolve(assetsRoot);
+  if (loadedFontDirs.has(resolvedRoot)) return;
+  const fontsDir = path.join(resolvedRoot, "fonts");
   try {
     await stat(fontsDir);
     GlobalFonts.loadFontsFromDir(fontsDir);
@@ -51,6 +51,7 @@ export async function registerAssetsFonts(assetsRoot?: string): Promise<void> {
         // ignore alias registration failure
       }
     }
+    loadedFontDirs.add(resolvedRoot);
   } catch {
     // directory doesn't exist or can't be read – skip silently
   }

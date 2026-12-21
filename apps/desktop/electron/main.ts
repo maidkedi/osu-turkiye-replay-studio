@@ -3,13 +3,14 @@ import { mkdtemp, open as fsOpen, readFile, rm, stat, writeFile } from "node:fs/
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, protocol } from "electron";
+import { app, BrowserWindow, dialog, protocol } from "electron";
 import { serializeOsrBuffer } from "@osu-render/osu-data";
 import { isAllowedMediaFile, registerIpcHandlers } from "./ipc-handlers.js";
 import {
   ensureAppRuntimeLayout,
   fileExists,
   getAppRoots,
+  isPathInside,
   loadSettings,
   mimeTypeForPath,
   resolveAppAssetUrl,
@@ -109,8 +110,7 @@ function registerMediaProtocol(roots: AppRoots): void {
         return new Response("Forbidden", { status: 403 });
       }
       const inWorkspace =
-        resolved.toLowerCase().startsWith(path.resolve(roots.workspaceRoot).toLowerCase()) ||
-        resolved.toLowerCase().startsWith(path.resolve(roots.outputRoot).toLowerCase());
+        isPathInside(resolved, roots.workspaceRoot) || isPathInside(resolved, roots.outputRoot);
       if (!isAllowedMediaFile(resolved) && !inWorkspace) {
         return new Response("Forbidden", { status: 403 });
       }
@@ -477,33 +477,48 @@ function createMainWindow(roots: AppRoots): BrowserWindow {
     });
   }
 
+  const loadFailure = (err: unknown): void => {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("Arayüz yüklenemedi:", err);
+    dialog.showErrorBox("Arayüz yüklenemedi", message);
+  };
+
   const devUrl = !isSmokeTest ? process.env.VITE_DEV_SERVER_URL : undefined;
   if (devUrl) {
-    void win.loadURL(devUrl);
+    win.loadURL(devUrl).catch(loadFailure);
   } else {
-    void win.loadFile(path.join(roots.desktopRoot, "dist", "index.html"));
+    win.loadFile(path.join(roots.desktopRoot, "dist", "index.html")).catch(loadFailure);
   }
 
   return win;
 }
 
-app.whenReady().then(async () => {
-  const roots = getAppRoots({
-    isPackaged: app.isPackaged,
-    appPath: app.getAppPath()
-  });
-  await ensureAppRuntimeLayout(roots);
-  registerAssetProtocol(roots);
-  registerMediaProtocol(roots);
-  registerIpcHandlers(roots);
-  createMainWindow(roots);
+app
+  .whenReady()
+  .then(async () => {
+    const roots = getAppRoots({
+      isPackaged: app.isPackaged,
+      appPath: app.getAppPath()
+    });
+    await ensureAppRuntimeLayout(roots);
+    registerAssetProtocol(roots);
+    registerMediaProtocol(roots);
+    registerIpcHandlers(roots);
+    createMainWindow(roots);
 
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow(roots);
-    }
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createMainWindow(roots);
+      }
+    });
+  })
+  .catch((err) => {
+    console.error("Uygulama başlatma hatası:", err);
+    dialog.showErrorBox(
+      "Başlatma hatası",
+      err instanceof Error ? err.message : String(err)
+    );
   });
-});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

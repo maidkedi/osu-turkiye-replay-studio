@@ -84,6 +84,9 @@ export async function unpackOskSkin(
         flattenedSingleRoot: false
       };
     }
+    // Empty leftover dir would block the staging rename below (EEXIST) and
+    // cause the freshly unpacked skin to be discarded; remove it first.
+    await rm(skinDir, { recursive: true, force: true });
   }
 
   const zip = new AdmZip(buffer);
@@ -150,7 +153,7 @@ export async function unpackOskSkin(
 
   const stagingDir = path.join(
     osuSkinsDir,
-    `${skinName}.tmp-${process.pid}`
+    `${skinName}.tmp-${crypto.randomUUID()}`
   );
 
   try {

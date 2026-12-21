@@ -249,7 +249,6 @@ export function QueuePanel({ compact = false, onOpenShortsEditor }: QueuePanelPr
     const unsubUpdate = window.osuStudio.jobs.onUpdate((updatedJob) => {
       if (!mounted) return;
       setJobs((prev) => upsertJob(prev, updatedJob));
-      setSelectedJobId((prev) => prev ?? updatedJob.jobId);
     });
 
     const unsubLog = window.osuStudio.jobs.onLog((entry) => {

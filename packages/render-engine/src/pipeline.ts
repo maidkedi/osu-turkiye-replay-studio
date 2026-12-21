@@ -291,7 +291,9 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
     }
 
     // Probe raw video info
-    const probed = await probeVideoInfo(settings.ffprobeBinPath, rawVideoPath);
+    const probed = await probeVideoInfo(settings.ffprobeBinPath, rawVideoPath, {
+      signal: options.signal
+    });
 
     // Stage 4: composing_assets (60..70%)
     emitStage("composing_assets", 0, 60, "Composing overlay assets…");

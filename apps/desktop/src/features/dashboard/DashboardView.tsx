@@ -389,13 +389,15 @@ export function DashboardView({
       setResolveWarnings([]);
 
       // Renderer-side safety guard just above the 45s IPC timeout.
+      let timer: number | undefined;
       const timeoutPromise = new Promise<never>((_resolve, reject) => {
-        activeResolveTimerRef.current = window.setTimeout(() => {
+        timer = window.setTimeout(() => {
           if (activeResolveRequestIdRef.current === requestId) {
             void window.osuStudio.osu.cancelResolve?.(requestId).catch(() => {});
             reject(new Error("Replay çözümleme zaman aşımına uğradı (50 sn)."));
           }
         }, 50_000);
+        activeResolveTimerRef.current = timer;
       });
 
       try {
@@ -453,8 +455,10 @@ export function DashboardView({
           detail: message
         });
       } finally {
-        if (activeResolveTimerRef.current !== null) {
-          window.clearTimeout(activeResolveTimerRef.current);
+        if (timer !== undefined) {
+          window.clearTimeout(timer);
+        }
+        if (activeResolveTimerRef.current === timer) {
           activeResolveTimerRef.current = null;
         }
         if (activeResolveRequestIdRef.current === requestId) {

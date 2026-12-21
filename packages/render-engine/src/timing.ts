@@ -9,8 +9,20 @@ export interface ProbedVideoInfo {
   hasAudio: boolean;
 }
 
-export async function probeVideoInfo(ffprobePath: string, videoPath: string): Promise<ProbedVideoInfo> {
+export async function probeVideoInfo(
+  ffprobePath: string,
+  videoPath: string,
+  opts?: { signal?: AbortSignal; timeoutMs?: number }
+): Promise<ProbedVideoInfo> {
+  const timeoutMs = opts?.timeoutMs ?? 30_000;
+  const signal = opts?.signal;
+
   return new Promise<ProbedVideoInfo>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("ffprobe aborted before start"));
+      return;
+    }
+
     const args = [
       "-v", "error",
       "-show_entries", "format=duration:stream=codec_type,width,height,r_frame_rate,duration",
@@ -22,15 +34,52 @@ export async function probeVideoInfo(ffprobePath: string, videoPath: string): Pr
 
     let stdout = "";
     let stderr = "";
+    let settled = false;
+
+    const cleanup = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+
+    const fail = (err: Error): void => {
+      if (settled) return;
+      settled = true;
+      try {
+        child.kill();
+      } catch {
+        // best-effort termination
+      }
+      cleanup();
+      reject(err);
+    };
+
+    const timer = setTimeout(() => {
+      fail(new Error(`ffprobe timed out after ${timeoutMs} ms`));
+    }, timeoutMs);
+
+    const onAbort = (): void => {
+      fail(new Error("ffprobe aborted"));
+    };
+
+    if (signal) {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
 
     child.stdout.on("data", (chunk: Buffer) => { stdout += chunk.toString(); });
     child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
 
     child.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       reject(new Error(`Failed to spawn ffprobe at "${ffprobePath}": ${err.message}`));
     });
 
     child.on("close", (code) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+
       if (code !== 0) {
         reject(new Error(`ffprobe exited with code ${code}: ${stderr.trim()}`));
         return;

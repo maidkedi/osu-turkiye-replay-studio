@@ -138,6 +138,7 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
   const segmentsRef = useRef<ShortsSegment[]>(segments);
   const playheadRef = useRef<number>(playheadSec);
   const activeSegIndexRef = useRef<number>(0);
+  const loadRequestIdRef = useRef(0);
 
   segmentsRef.current = segments;
   playheadRef.current = playheadSec;
@@ -182,6 +183,7 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
 
   const loadVideo = useCallback(async (filePath: string) => {
     if (!filePath || !window.osuStudio?.shorts?.probeVideo) return;
+    const requestId = ++loadRequestIdRef.current;
     setProbing(true);
     setErrorMessage(null);
     setVideoError(null);
@@ -190,6 +192,7 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
     setIsPlaying(false);
     try {
       const res = await window.osuStudio.shorts.probeVideo(filePath);
+      if (loadRequestIdRef.current !== requestId) return;
       const initial = createInitialShortsSegments(res.durationSec);
       setProbe(res);
       setSegments(initial);
@@ -201,9 +204,12 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
       playheadRef.current = 0;
       setOutputPath(buildDefaultOutputPath(res.filePath));
     } catch (err) {
+      if (loadRequestIdRef.current !== requestId) return;
       setErrorMessage(err instanceof Error ? err.message : String(err));
     } finally {
-      setProbing(false);
+      if (loadRequestIdRef.current === requestId) {
+        setProbing(false);
+      }
     }
   }, []);
 
@@ -412,23 +418,33 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
   );
 
   const handleUndo = useCallback(() => {
-    setHistory((h) => {
-      if (h.length === 0) return h;
-      const prev = h[h.length - 1];
-      segmentsRef.current = prev;
-      setSegments(prev);
-      if (!prev.some((s) => s.id === selectedId)) {
-        activeSegIndexRef.current = 0;
-        setSelectedId(prev[0]?.id ?? null);
+    if (history.length === 0) return;
+    const prev = history[history.length - 1];
+    setHistory((h) => (h.length === 0 ? h : h.slice(0, -1)));
+    segmentsRef.current = prev;
+    setSegments(prev);
+    if (!prev.some((s) => s.id === selectedId)) {
+      setSelectedId(prev[0]?.id ?? null);
+    }
+    const nextTotal = getShortsTotalDuration(prev);
+    if (playheadRef.current > nextTotal) {
+      playheadRef.current = nextTotal;
+      setPlayheadSec(nextTotal);
+    }
+    // Re-sync playback position against the restored segment list.
+    const hit = timelineToSourcePosition(prev, playheadRef.current);
+    if (hit) {
+      activeSegIndexRef.current = hit.segmentIndex;
+      const video = videoRef.current;
+      if (video && Math.abs(video.currentTime - hit.sourceSec) > 0.02) {
+        try {
+          video.currentTime = hit.sourceSec;
+        } catch {
+          // Ignore seek before metadata ready
+        }
       }
-      const nextTotal = getShortsTotalDuration(prev);
-      if (playheadRef.current > nextTotal) {
-        playheadRef.current = nextTotal;
-        setPlayheadSec(nextTotal);
-      }
-      return h.slice(0, -1);
-    });
-  }, [selectedId]);
+    }
+  }, [history, selectedId]);
 
   const handleReset = useCallback(() => {
     if (!probe) return;
@@ -536,9 +552,11 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
 
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
     };
   }, [probe, pushHistory, seekToTimeline]);
 
@@ -967,6 +985,11 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
                                 e.stopPropagation();
                                 const rect = trackRef.current?.getBoundingClientRect();
                                 if (!rect) return;
+                                try {
+                                  e.currentTarget.setPointerCapture(e.pointerId);
+                                } catch {
+                                  // ignore
+                                }
                                 setSelectedId(seg.id);
                                 activeSegIndexRef.current = idx;
                                 trimDragRef.current = {
@@ -989,6 +1012,11 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
                                 e.stopPropagation();
                                 const rect = trackRef.current?.getBoundingClientRect();
                                 if (!rect) return;
+                                try {
+                                  e.currentTarget.setPointerCapture(e.pointerId);
+                                } catch {
+                                  // ignore
+                                }
                                 setSelectedId(seg.id);
                                 activeSegIndexRef.current = idx;
                                 trimDragRef.current = {

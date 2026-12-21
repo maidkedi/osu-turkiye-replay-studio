@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { chmod, copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -584,9 +584,47 @@ export async function loadSettings(
   roots: AppRoots,
   options?: { extraOsuCandidates?: readonly string[] }
 ): Promise<AppSettings> {
+  const defaults = buildDefaultSettings(roots);
+
+  let raw: string;
   try {
-    const raw = await readFile(roots.settingsPath, "utf8");
-    const parsed = AppSettingsSchema.parse(JSON.parse(raw));
+    raw = await readFile(roots.settingsPath, "utf8");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code !== "ENOENT") {
+      console.error("Ayar dosyası okunamadı, varsayılanlar kullanılıyor:", err);
+      return defaults;
+    }
+    // Dosya henüz yok: varsayılanları best-effort yaz.
+    try {
+      await mkdir(path.dirname(roots.settingsPath), { recursive: true });
+      await writeFile(roots.settingsPath, JSON.stringify(defaults, null, 2), "utf8");
+    } catch (writeErr) {
+      console.error("Varsayılan ayar dosyası yazılamadı:", writeErr);
+    }
+    return defaults;
+  }
+
+  let parsed: AppSettings;
+  try {
+    parsed = AppSettingsSchema.parse(JSON.parse(raw));
+  } catch (err) {
+    // Bozuk JSON: mevcut dosyayı sessizce ezme; .bak olarak koru ve varsayılanlara dön.
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const backupPath = path.join(
+      path.dirname(roots.settingsPath),
+      `app-settings.corrupt.${timestamp}.bak`
+    );
+    try {
+      await rename(roots.settingsPath, backupPath);
+    } catch (backupErr) {
+      console.error("Bozuk ayar dosyası yedeklenemedi:", backupErr);
+    }
+    console.error("Ayar dosyası bozuk, varsayılanlar kullanılıyor:", err);
+    return defaults;
+  }
+
+  try {
     let dirty = false;
     let next: AppSettings = parsed;
 
@@ -669,10 +707,8 @@ export async function loadSettings(
       await writeFile(roots.settingsPath, JSON.stringify(next, null, 2), "utf8").catch(() => {});
     }
     return next;
-  } catch {
-    const defaults = buildDefaultSettings(roots);
-    await mkdir(path.dirname(roots.settingsPath), { recursive: true });
-    await writeFile(roots.settingsPath, JSON.stringify(defaults, null, 2), "utf8");
+  } catch (err) {
+    console.error("Ayarlar işlenirken hata oluştu, varsayılanlar kullanılıyor:", err);
     return defaults;
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type {
   FadeOutMode,
   OsuGrade,
@@ -116,21 +116,36 @@ export function TemplateStudioView({
     []
   );
 
+  const loadRequestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadTemplateById = useCallback(
     async (id: string) => {
+      const requestId = ++loadRequestIdRef.current;
       setLoading(true);
       try {
         const loaded = await window.osuStudio.templates.get(id);
+        if (!mountedRef.current || loadRequestIdRef.current !== requestId) return;
         setTemplate(loaded);
         setSelectedLayerId(loaded.layers[0]?.id ?? null);
         setDirty(false);
       } catch (err) {
+        if (!mountedRef.current || loadRequestIdRef.current !== requestId) return;
         flashBanner(
           "error",
           `Şablon yüklenemedi: ${err instanceof Error ? err.message : String(err)}`
         );
       } finally {
-        setLoading(false);
+        if (mountedRef.current && loadRequestIdRef.current === requestId) {
+          setLoading(false);
+        }
       }
     },
     [flashBanner]
@@ -191,9 +206,11 @@ export function TemplateStudioView({
   const mutateTemplate = useCallback((updater: (prev: Template) => Template) => {
     setTemplate((prev) => {
       if (!prev) return prev;
-      return updater(prev);
+      const next = updater(prev);
+      if (next === prev) return prev;
+      setDirty(true);
+      return next;
     });
-    setDirty(true);
   }, []);
 
   const handleSave = async () => {
@@ -664,18 +681,18 @@ export function TemplateStudioView({
 
   const handleRenameLayer = useCallback(
     (oldId: string, newId: string) => {
-      mutateTemplate((prev) => {
-        if (prev.layers.some((l) => l.id === newId)) return prev;
-        return {
-          ...prev,
-          layers: prev.layers.map((l) =>
-            l.id === oldId ? { ...l, id: newId } : l
-          )
-        };
-      });
+      if (!template) return;
+      if (oldId === newId) return;
+      if (template.layers.some((l) => l.id === newId)) return;
+      mutateTemplate((prev) => ({
+        ...prev,
+        layers: prev.layers.map((l) =>
+          l.id === oldId ? { ...l, id: newId } : l
+        )
+      }));
       setSelectedLayerId(newId);
     },
-    [mutateTemplate]
+    [mutateTemplate, template]
   );
 
   const handleUpdateLayerBounds = useCallback(
@@ -705,7 +722,15 @@ export function TemplateStudioView({
             aria-label="Şablon Seç"
             value={template?.id ?? ""}
             onChange={(e) => {
-              if (e.target.value) void loadTemplateById(e.target.value);
+              if (!e.target.value) return;
+              if (
+                dirty &&
+                !saving &&
+                !window.confirm("Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?")
+              ) {
+                return;
+              }
+              void loadTemplateById(e.target.value);
             }}
             className="min-w-56 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] px-2.5 py-1.5 text-xs font-medium text-[#E9E4DA] focus:border-[#E41B42] focus:outline-none"
           >

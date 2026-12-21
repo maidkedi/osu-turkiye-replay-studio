@@ -1292,7 +1292,9 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
         preferredEncoder:
           req.preferredEncoder === "auto" ? settings.preferredEncoder : req.preferredEncoder,
         onProgress: (percent, message) => {
-          event.sender.send("shorts:exportProgress", { percent, message });
+          if (!event.sender.isDestroyed()) {
+            event.sender.send("shorts:exportProgress", { percent, message });
+          }
         }
       });
       registerAllowedMediaFile(res.outputVideoPath);

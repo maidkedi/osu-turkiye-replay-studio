@@ -11,17 +11,53 @@ const desktopDir = path.join(repoRoot, "apps", "desktop");
 const stageDir = path.join(os.tmpdir(), "osu-replay-studio-win-stage");
 const releaseDir = path.join(repoRoot, "release");
 
+/**
+ * Quotes a single argument for cmd.exe so paths/args containing spaces or
+ * special characters are not split (fixes DEP0190 when shell: true is used).
+ * Uses the standard Windows command-line escaping rules.
+ */
+function quoteWinArg(arg: string): string {
+  if (arg.length > 0 && !/[\s"'\\&|()<>^,;=%]/.test(arg)) {
+    return arg;
+  }
+  let out = '"';
+  let backslashes = 0;
+  for (const ch of arg) {
+    if (ch === "\\") {
+      backslashes++;
+    } else if (ch === '"') {
+      out += "\\".repeat(backslashes * 2 + 1) + '"';
+      backslashes = 0;
+    } else {
+      out += "\\".repeat(backslashes) + ch;
+      backslashes = 0;
+    }
+  }
+  out += "\\".repeat(backslashes * 2) + '"';
+  return out;
+}
+
 function runCommand(
   cmd: string,
   args: string[],
   opts?: { cwd?: string; env?: NodeJS.ProcessEnv; allowFail?: boolean; shell?: boolean }
 ): number {
-  const result = spawnSync(cmd, args, {
+  const useShell = opts?.shell ?? (process.platform === "win32");
+  const spawnOptions = {
     cwd: opts?.cwd ?? repoRoot,
     env: opts?.env ?? process.env,
-    stdio: "inherit",
-    shell: opts?.shell ?? (process.platform === "win32")
-  });
+    stdio: "inherit" as const,
+    shell: useShell
+  };
+  // Under shell:true, pass a single pre-quoted command string instead of an
+  // args array (Node joins args without quoting, which triggers DEP0190).
+  // cmd itself is quoted too, so executable paths containing spaces stay intact;
+  // cmd.exe /s strips only the outermost quote pair Node adds, leaving the
+  // inner quoted program path untouched.
+  const result =
+    useShell && process.platform === "win32"
+      ? spawnSync([quoteWinArg(cmd), ...args.map(quoteWinArg)].join(" "), spawnOptions)
+      : spawnSync(cmd, args, spawnOptions);
 
   if (result.error) {
     throw new Error(`Failed to run "${cmd} ${args.join(" ")}": ${result.error.message}`);

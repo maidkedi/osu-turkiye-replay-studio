@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { AssetCategory, AssetItem } from "../../shared/ipc";
 import {
   Loader2,
@@ -37,19 +37,26 @@ export function AssetGallerySection() {
   const [cacheBust, setCacheBust] = useState(0);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
+  const requestIdRef = useRef(0);
+
   const loadAssets = useCallback(async (category: AssetCategory) => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setMessage(null);
     try {
       const list = await window.osuStudio.assets.list(category);
+      if (requestIdRef.current !== requestId) return;
       setItems(list);
     } catch (err) {
+      if (requestIdRef.current !== requestId) return;
       setMessage({
         tone: "error",
         text: err instanceof Error ? err.message : String(err)
       });
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === requestId) {
+        setLoading(false);
+      }
     }
   }, []);
 

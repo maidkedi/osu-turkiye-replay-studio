@@ -172,6 +172,9 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
     ): Promise<void> => {
       const setter = side === "left" ? setLeft : setRight;
       const reqRef = side === "left" ? leftReqIdRef : rightReqIdRef;
+      if (reqRef.current) {
+        void window.osuStudio?.osu?.cancelResolve(reqRef.current).catch(() => {});
+      }
       const requestId = `vs_${side}_${Date.now()}`;
       reqRef.current = requestId;
 
@@ -183,13 +186,27 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
         resolveError: null
       }));
 
+      // Renderer-side safety guard just above the 45s IPC timeout.
+      let timer: number | undefined;
+      const timeoutPromise = new Promise<never>((_resolve, reject) => {
+        timer = window.setTimeout(() => {
+          if (reqRef.current === requestId) {
+            void window.osuStudio?.osu?.cancelResolve(requestId).catch(() => {});
+            reject(new Error("Replay çözümleme zaman aşımına uğradı (50 sn)."));
+          }
+        }, 50_000);
+      });
+
       try {
-        const res = await window.osuStudio.osu.resolveReplay({
-          requestId,
-          replayPath,
-          oszPath: oszOverride ?? sharedOszPath,
-          ppRulesetMode: "auto"
-        });
+        const res = await Promise.race([
+          window.osuStudio.osu.resolveReplay({
+            requestId,
+            replayPath,
+            oszPath: oszOverride ?? sharedOszPath,
+            ppRulesetMode: "auto"
+          }),
+          timeoutPromise
+        ]);
         if (reqRef.current !== requestId) return;
 
         const apiPlaystyle = res.context.player.playstyle;
@@ -213,6 +230,10 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
           resolveStage: "",
           resolveError: err instanceof Error ? err.message : String(err)
         }));
+      } finally {
+        if (timer !== undefined) {
+          window.clearTimeout(timer);
+        }
       }
     },
     [sharedOszPath]
@@ -222,7 +243,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
     const reqRef = side === "left" ? leftReqIdRef : rightReqIdRef;
     const setter = side === "left" ? setLeft : setRight;
     if (reqRef.current) {
-      void window.osuStudio.osu.cancelResolve(reqRef.current);
+      void window.osuStudio?.osu?.cancelResolve(reqRef.current).catch(() => {});
       reqRef.current = null;
     }
     setter((prev) => ({ ...prev, resolving: false, resolveStage: "" }));
@@ -1017,7 +1038,12 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
         profileKey="versus"
         profileLabel="1v1 karşılaştırma"
         onClose={() => setDanserModalOpen(false)}
-        onSaved={(next) => setDanserOverrides(next)}
+        onSaved={(next) => {
+          setDanserOverrides(next);
+          const sc = readCursorScale(next);
+          setLeftCursorScale(sc);
+          setRightCursorScale(sc);
+        }}
       />
     </div>
   );
