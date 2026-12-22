@@ -22,7 +22,9 @@ import {
   Touchpad,
   X
 } from "lucide-react";
+import { resolveVersusProfile } from "@osu-render/contracts";
 import type {
+  DanserProfiles,
   PlaystyleInput,
   RenderContext,
   VersusAudioMode,
@@ -35,17 +37,14 @@ import { AvatarPicker } from "../avatar/AvatarPicker";
 import { withManualAvatar } from "../avatar/avatar-helpers";
 import { DropZoneCard } from "../dashboard/DropZoneCard";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
+import { VersusPlayerSettings } from "./VersusPlayerSettings";
 import { countOverrideLeaves } from "../danser/danser-helpers";
-import {
-  CursorSizeControl,
-  DEFAULT_CURSOR_SCALE,
-  applyCursorScale,
-  formatGameModeBadge,
-  readCursorScale
-} from "../danser/CursorSizeControl";
+import { formatGameModeBadge } from "../danser/CursorSizeControl";
 import {
   AUDIO_MODE_OPTIONS,
   DEFAULT_VERSUS_AUDIO_MODE,
+  audioModeLabel,
+  versusSideLabel,
   BACKGROUND_PRESET_OPTIONS,
   PLAYSTYLE_OPTIONS,
   RESOLUTION_OPTIONS,
@@ -130,10 +129,9 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [danserModalOpen, setDanserModalOpen] = useState(false);
-  const [danserOverrides, setDanserOverrides] = useState<Record<string, unknown>>({});
-  const [cursorSync, setCursorSync] = useState(true);
-  const [leftCursorScale, setLeftCursorScale] = useState(DEFAULT_CURSOR_SCALE);
-  const [rightCursorScale, setRightCursorScale] = useState(DEFAULT_CURSOR_SCALE);
+  const [danserProfiles, setDanserProfiles] = useState<DanserProfiles>({ solo: {}, versus: {} });
+  const leftProfile = resolveVersusProfile(danserProfiles, layout, "left");
+  const rightProfile = resolveVersusProfile(danserProfiles, layout, "right");
 
   const leftReqIdRef = useRef<string | null>(null);
   const rightReqIdRef = useRef<string | null>(null);
@@ -159,14 +157,18 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
     void window.osuStudio.settings
       .get()
       .then((s) => {
-        const vs = s.danserProfiles?.versus ?? {};
-        setDanserOverrides(vs);
-        const sc = readCursorScale(vs);
-        setLeftCursorScale(sc);
-        setRightCursorScale(sc);
+        if (s.danserProfiles) setDanserProfiles(s.danserProfiles);
       })
       .catch(() => {});
   }, []);
+
+  const updateProfiles = (update: (profiles: DanserProfiles | undefined) => DanserProfiles) => {
+    setDanserProfiles(update);
+    void window.osuStudio.settings
+      .get()
+      .then((s) => window.osuStudio.settings.save({ ...s, danserProfiles: update(s.danserProfiles) }))
+      .catch(() => {});
+  };
 
   useEffect(() => {
     if (!window.osuStudio?.osu?.onResolveProgress) return;
@@ -466,13 +468,8 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
         customBackgroundPath: customBgPath,
         resolution,
         ppRulesetMode: "auto",
-        danserOverrides,
-        leftDanserOverrides: cursorSync
-          ? undefined
-          : applyCursorScale({}, leftCursorScale),
-        rightDanserOverrides: cursorSync
-          ? undefined
-          : applyCursorScale({}, rightCursorScale),
+        leftDanserOverrides: leftProfile,
+        rightDanserOverrides: rightProfile,
         contextOverride: versusContext
       });
       setStatusMessage("1v1 render kuyruğa eklendi.");
@@ -485,16 +482,14 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
   }, [
     audioMode,
     backgroundPreset,
-    cursorSync,
     customBgPath,
-    danserOverrides,
+    leftProfile,
+    rightProfile,
     layout,
     left,
-    leftCursorScale,
     onNavigateToQueue,
     resolution,
     right,
-    rightCursorScale,
     statsSource,
     versusContext
   ]);
@@ -511,7 +506,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
               className="h-1.5 w-1.5 rounded-full"
               style={{ backgroundColor: isLeft ? "#E41B42" : "#E9E4DA" }}
             />
-            {isLeft ? "Sol oyuncu (P1)" : "Sağ oyuncu (P2)"}
+            {versusSideLabel(layout, side)}
           </span>
           {state.context && (
             <span className="font-mono text-[11px] tabular-nums text-[#A6A199]">
@@ -788,9 +783,9 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
           >
             <Sliders className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
             <span>Danser (1v1)</span>
-            {countOverrideLeaves(danserOverrides) > 0 && (
+            {countOverrideLeaves(leftProfile) + countOverrideLeaves(rightProfile) > 0 && (
               <span className="font-mono text-[11px] tabular-nums text-[#E9E4DA]">
-                {countOverrideLeaves(danserOverrides)}
+                {countOverrideLeaves(leftProfile)} / {countOverrideLeaves(rightProfile)}
               </span>
             )}
           </button>
@@ -898,8 +893,8 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
                   onChange={(e) => setStatsSource(e.target.value as VersusStatsSource)}
                   className="studio-select w-full"
                 >
-                  <option value="left">Sol oyuncu modları</option>
-                  <option value="right">Sağ oyuncu modları</option>
+                  <option value="left">{layout === "shorts_9_16" ? "Üst" : "Sol"} oyuncu modları</option>
+                  <option value="right">{layout === "shorts_9_16" ? "Alt" : "Sağ"} oyuncu modları</option>
                   <option value="nomod">NoMod (Orijinal)</option>
                 </select>
               </label>
@@ -913,7 +908,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
                 >
                   {AUDIO_MODE_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
-                      {opt.label}
+                      {audioModeLabel(opt, layout)}
                     </option>
                   ))}
                 </select>
@@ -945,68 +940,15 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
               const modeBadge = formatGameModeBadge(
                 left.context?.score.gameMode ?? right.context?.score.gameMode
               );
-              const persistShared = (nextScale: number) => {
-                const updated = applyCursorScale(danserOverrides, nextScale);
-                setDanserOverrides(updated);
-                setLeftCursorScale(nextScale);
-                setRightCursorScale(nextScale);
-                void window.osuStudio.settings.get().then((s) =>
-                  window.osuStudio.settings.save({
-                    ...s,
-                    danserProfiles: {
-                      solo: s.danserProfiles?.solo ?? {},
-                      versus: updated
-                    }
-                  })
-                ).catch(() => {});
-              };
               return (
-                <div className="space-y-2.5 border-t border-[rgba(233,228,218,0.08)] pt-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-[#E9E4DA]">
-                      İmleç boyutu (1v1 Danser)
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!modeBadge.isStandard}
-                      onClick={() => setCursorSync((v) => !v)}
-                      className={`rounded border px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                        cursorSync
-                          ? "border-[#E9E4DA]/30 bg-[#E9E4DA] text-[#141619]"
-                          : "border-[rgba(233,228,218,0.12)] bg-[#1B1F23] text-[#A6A199] hover:text-[#E9E4DA]"
-                      } disabled:opacity-40`}
-                    >
-                      {cursorSync ? "Eşitle: Açık" : "P1 / P2 Ayrı"}
-                    </button>
-                  </div>
-
-                  {cursorSync ? (
-                    <CursorSizeControl
-                      label="P1 & P2 imleç boyutu"
-                      compact
-                      value={readCursorScale(danserOverrides)}
-                      disabled={!modeBadge.isStandard}
-                      disabledReason={`${modeBadge.label} modunda otomatik ${modeBadge.engine} kullanılır.`}
-                      onChange={persistShared}
-                    />
-                  ) : (
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      <CursorSizeControl
-                        label="Sol (P1) imleç"
-                        compact
-                        value={leftCursorScale}
-                        disabled={!modeBadge.isStandard}
-                        onChange={setLeftCursorScale}
-                      />
-                      <CursorSizeControl
-                        label="Sağ (P2) imleç"
-                        compact
-                        value={rightCursorScale}
-                        disabled={!modeBadge.isStandard}
-                        onChange={setRightCursorScale}
-                      />
-                    </div>
-                  )}
+                <div className="border-t border-[rgba(233,228,218,0.08)] pt-3">
+                  <VersusPlayerSettings
+                    profiles={danserProfiles}
+                    layout={layout}
+                    disabled={!modeBadge.isStandard}
+                    disabledReason={`${modeBadge.label} modunda otomatik ${modeBadge.engine} kullanılır.`}
+                    onChange={updateProfiles}
+                  />
                 </div>
               );
             })()}
@@ -1156,15 +1098,10 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
 
       <DanserSettingsModal
         open={danserModalOpen}
-        profileKey="versus"
-        profileLabel="1v1 karşılaştırma"
+        target={layout}
+        profileLabel={layout === "shorts_9_16" ? "1v1 dikey" : "1v1 yatay"}
         onClose={() => setDanserModalOpen(false)}
-        onSaved={(next) => {
-          setDanserOverrides(next);
-          const sc = readCursorScale(next);
-          setLeftCursorScale(sc);
-          setRightCursorScale(sc);
-        }}
+        onSaved={setDanserProfiles}
       />
     </div>
   );

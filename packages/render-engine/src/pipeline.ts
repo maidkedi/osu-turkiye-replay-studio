@@ -20,6 +20,11 @@ import { composeTemplate } from "@osu-render/composer";
 import { resolveSkinSelection } from "./osk-manager.js";
 import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
+import {
+  scoreboardWarningFromLog,
+  syncDanserCredentials,
+  type DanserLoginProvider
+} from "./danser-credentials.js";
 import { probeNvencSupport } from "./process-utils.js";
 import { runDanserPass1 } from "./danser-runner.js";
 import {
@@ -81,6 +86,8 @@ export interface ExecuteRenderJobOptions {
   assetsRoot: string;
   signal?: AbortSignal;
   emitter?: EventEmitter;
+  /** The user's osu! login, asked for only when a country leaderboard is rendered. */
+  getDanserLogin?: DanserLoginProvider;
   rawVideoOverridePath?: string;
   contextOverride?: RenderContext;
 }
@@ -207,6 +214,13 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
       resolutionOverride: req.resolutionOverride,
       danserOverrides: effectiveDanserOverrides
     });
+    const scoreboard = await syncDanserCredentials({
+      danserDir: path.dirname(settings.danserBinPath),
+      osuApi: settings.osuApi,
+      getLogin: options.getDanserLogin,
+      configs: [patched.rawConfig]
+    });
+    if (scoreboard.warning) options.emitter?.emit("job-warning", scoreboard.warning);
 
     emitStage("unpacking_skin", 100, 15, "Skin and config prepared.");
 
@@ -272,6 +286,8 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
         emitStage("danser_pass1", p, 15 + p * 0.45, `Danser recording: ${p.toFixed(1)}%`);
       });
       pass1Emitter.on("log", (payload: { line: string }) => {
+        const warning = scoreboardWarningFromLog(payload.line);
+        if (warning) options.emitter?.emit("job-warning", warning);
         const now = Date.now();
         if (now - lastStartupLogMs < 1500) return;
         if (/(?:Database|Importing|Loading|Initializing|Starting encoding|Audio|Skin)/i.test(payload.line)) {

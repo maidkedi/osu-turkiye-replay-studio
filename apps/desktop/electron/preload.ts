@@ -42,7 +42,11 @@ const api: OsuStudioApi = {
       };
     },
     resolveProfile: (req: ResolveProfileRequest) => ipcRenderer.invoke("osu:resolveProfile", req),
-    listSkins: () => ipcRenderer.invoke("osu:listSkins")
+    listSkins: () => ipcRenderer.invoke("osu:listSkins"),
+    loginStatus: () => ipcRenderer.invoke("osu:loginStatus"),
+    login: () => ipcRenderer.invoke("osu:login"),
+    cancelLogin: () => ipcRenderer.invoke("osu:cancelLogin"),
+    logout: () => ipcRenderer.invoke("osu:logout")
   },
 
   composer: {
@@ -125,10 +129,6 @@ const api: OsuStudioApi = {
   settings: {
     get: () => ipcRenderer.invoke("settings:get"),
     save: (settings: AppSettings) => ipcRenderer.invoke("settings:save", settings)
-  },
-
-  danser: {
-    getBaseConfig: () => ipcRenderer.invoke("danser:getBaseConfig")
   },
 
   shorts: {

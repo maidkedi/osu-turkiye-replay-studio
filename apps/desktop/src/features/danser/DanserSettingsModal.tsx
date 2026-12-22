@@ -10,6 +10,17 @@ import {
   X
 } from "lucide-react";
 import {
+  VERSUS_CONFIG_FILES,
+  VERSUS_SHARED_SETTINGS,
+  resolveVersusProfile,
+  withVersusProfile,
+  type DanserProfiles,
+  type VersusLayout,
+  type VersusSide
+} from "@osu-render/contracts";
+import { danserDefaults, matchPreset, presetOverrides } from "./danser-defaults";
+import { versusSideLabel } from "../versus/versus-helpers";
+import {
   countOverrideLeaves,
   deleteAtPath,
   getAtPath,
@@ -23,10 +34,11 @@ import {
 
 export interface DanserSettingsModalProps {
   open: boolean;
-  profileKey: "solo" | "versus";
+  /** Solo, or the 1v1 layout whose two player profiles are edited. */
+  target: "solo" | VersusLayout;
   profileLabel: string;
   onClose: () => void;
-  onSaved?: (overrides: Record<string, unknown>) => void;
+  onSaved?: (profiles: DanserProfiles) => void;
 }
 
 interface CategoryMeta {
@@ -74,7 +86,7 @@ const ENUM_OPTIONS: Record<string, string[]> = {
   Profile: ["baseline", "main", "high"],
   Container: ["mp4", "mkv", "webm"],
   SortBy: ["Score", "PP", "Combo", "Accuracy"],
-  "ScoreBoard.Mode": ["Normal", "Mods", "Country"]
+  "ScoreBoard.Mode": ["Normal", "Country", "Friends", "Team"]
 };
 
 function getEnumOptions(path: readonly string[]): string[] | null {
@@ -121,13 +133,21 @@ function collectLeaves(
 
 export function DanserSettingsModal({
   open,
-  profileKey,
+  target,
   profileLabel,
   onClose,
   onSaved
 }: DanserSettingsModalProps): JSX.Element | null {
-  const [baseConfig, setBaseConfig] = useState<JsonRecord | null>(null);
-  const [overrides, setOverrides] = useState<JsonRecord>({});
+  // Both players' edits are kept until saved, so switching between them loses nothing. Solo uses "left".
+  const [side, setSide] = useState<VersusSide>("left");
+  const [drafts, setDrafts] = useState<Record<VersusSide, JsonRecord>>({ left: {}, right: {} });
+  const overrides = drafts[side];
+  const baseConfig = danserDefaults(target, side);
+  const setOverrides = useCallback(
+    (update: (current: JsonRecord) => JsonRecord) =>
+      setDrafts((prev) => ({ ...prev, [side]: update(prev[side]) })),
+    [side]
+  );
   const [activeCategory, setActiveCategory] = useState<string>("Gameplay");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loading, setLoading] = useState(false);
@@ -141,15 +161,20 @@ export function DanserSettingsModal({
     setLoading(true);
     setError(null);
     setSavedFlash(false);
-    Promise.all([
-      window.osuStudio.danser.getBaseConfig(),
-      window.osuStudio.settings.get()
-    ])
-      .then(([base, settings]) => {
+    window.osuStudio.settings
+      .get()
+      .then((settings) => {
         if (cancelled) return;
-        setBaseConfig(base ?? {});
-        const savedProfile = settings.danserProfiles?.[profileKey];
-        setOverrides(isPlainObject(savedProfile) ? (savedProfile as JsonRecord) : {});
+        const profiles = settings.danserProfiles;
+        setSide("left");
+        setDrafts(
+          target === "solo"
+            ? { left: profiles?.solo ?? {}, right: {} }
+            : {
+                left: resolveVersusProfile(profiles, target, "left"),
+                right: resolveVersusProfile(profiles, target, "right")
+              }
+        );
       })
       .catch((err) => {
         if (cancelled) return;
@@ -161,20 +186,25 @@ export function DanserSettingsModal({
     return () => {
       cancelled = true;
     };
-  }, [open, profileKey]);
+  }, [open, target]);
 
   const allLeavesByCategory = useMemo(() => {
     const map = new Map<string, LeafEntry[]>();
-    if (!baseConfig) return map;
     for (const cat of CATEGORIES) {
       const section = baseConfig[cat.id];
       if (!isPlainObject(section)) continue;
       const leaves: LeafEntry[] = [];
       collectLeaves(section, [cat.id], leaves);
-      map.set(cat.id, leaves);
+      map.set(
+        cat.id,
+        // Timing always comes from the first player; showing it for the second would do nothing.
+        side === "right"
+          ? leaves.filter((l) => !VERSUS_SHARED_SETTINGS.some(([s, key]) => l.path[0] === s && l.path[1] === key))
+          : leaves
+      );
     }
     return map;
-  }, [baseConfig]);
+  }, [baseConfig, side]);
 
   const visibleLeaves = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -209,48 +239,60 @@ export function DanserSettingsModal({
       setSavedFlash(false);
       setOverrides((prev) => {
         const updated = setAtPath(prev, path, nextVal);
-        return baseConfig ? pruneMatchingOverrides(updated, baseConfig) : updated;
+        return pruneMatchingOverrides(updated, baseConfig);
       });
     },
-    [baseConfig]
+    [baseConfig, setOverrides]
   );
 
   const handleFieldReset = useCallback((path: string[]) => {
     setSavedFlash(false);
     setOverrides((prev) => deleteAtPath(prev, path));
-  }, []);
+  }, [setOverrides]);
 
   const handleResetAll = useCallback(() => {
     setSavedFlash(false);
-    setOverrides({});
-  }, []);
+    setOverrides(() => ({}));
+  }, [setOverrides]);
+
+  const handlePreset = useCallback(
+    (source: string) => {
+      if (target === "solo" || (source !== "left" && source !== "right")) return;
+      setSavedFlash(false);
+      setOverrides(() => presetOverrides(target, side, source));
+    },
+    [setOverrides, side, target]
+  );
 
   const handleSave = useCallback(async () => {
     setSaving(true);
     setError(null);
     try {
-      const cleanDiff = baseConfig
-        ? pruneMatchingOverrides(overrides, baseConfig)
-        : overrides;
+      const clean = (s: VersusSide) => pruneMatchingOverrides(drafts[s], danserDefaults(target, s));
+      const next = { left: clean("left"), right: clean("right") };
       const settings = await window.osuStudio.settings.get();
-      const nextProfiles = {
-        solo: settings.danserProfiles?.solo ?? {},
-        versus: settings.danserProfiles?.versus ?? {},
-        [profileKey]: cleanDiff
-      };
+      const nextProfiles: DanserProfiles =
+        target === "solo"
+          ? { versus: {}, ...settings.danserProfiles, solo: next.left }
+          : withVersusProfile(
+              withVersusProfile(settings.danserProfiles, target, "left", next.left),
+              target,
+              "right",
+              next.right
+            );
       await window.osuStudio.settings.save({
         ...settings,
         danserProfiles: nextProfiles
       });
-      setOverrides(cleanDiff);
+      setDrafts(next);
       setSavedFlash(true);
-      onSaved?.(cleanDiff);
+      onSaved?.(nextProfiles);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
     }
-  }, [baseConfig, onSaved, overrides, profileKey]);
+  }, [drafts, onSaved, target]);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
@@ -270,7 +312,7 @@ export function DanserSettingsModal({
 
   if (!open) return null;
 
-  const isVersus = profileKey === "versus";
+  const isVersus = target !== "solo";
 
   const isOutsideDialog = (e: React.PointerEvent<HTMLDialogElement>): boolean => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -317,7 +359,7 @@ export function DanserSettingsModal({
             </div>
             <p className="mt-0.5 text-[11px] text-[#6F6B64]">
               {isVersus
-                ? "1v1 profili · PPCounter, HitCounter ve StrainGraph otomatik 4:3 sağ kenara hizalanır"
+                ? "1v1 profili · Her oyuncunun kendi varsayılan ayar dosyası vardır"
                 : "Tekli render profili · Orijinal config/Render.json değiştirilmez"}
             </p>
           </div>
@@ -359,7 +401,56 @@ export function DanserSettingsModal({
         </header>
 
         {/* Search Strip */}
-        <div className="border-b border-[rgba(233,228,218,0.08)] bg-[#141619] px-5 py-2.5">
+        <div className="space-y-2.5 border-b border-[rgba(233,228,218,0.08)] bg-[#141619] px-5 py-2.5">
+          {target !== "solo" && (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#101215] p-0.5">
+                {(["left", "right"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={side === option}
+                    onClick={() => setSide(option)}
+                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      side === option ? "bg-[#E41B42] text-[#FAF8F5]" : "text-[#A6A199] hover:text-[#E9E4DA]"
+                    }`}
+                  >
+                    {versusSideLabel(target, option)}
+                  </button>
+                ))}
+              </div>
+              {side === "right" && (
+                <span className="text-[10px] text-[#6F6B64]">
+                  Giriş, bitiş ve sonuç ekranı süreleri diğer oyuncudan alınır; yoksa iki video kayar.
+                </span>
+              )}
+            </div>
+          )}
+          {target !== "solo" && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="flex items-center gap-2 text-xs text-[#A6A199]">
+                <span>Hazır ayar</span>
+                <select
+                  data-testid="danser-preset"
+                  value={matchPreset(target, side, overrides)}
+                  disabled={loading || saving}
+                  onChange={(e) => handlePreset(e.target.value)}
+                  className="h-8 rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#101215] px-2.5 text-xs text-[#E9E4DA] focus:border-[rgba(233,228,218,0.28)] focus:outline-none"
+                >
+                  {(["left", "right"] as const).map((source) => (
+                    <option key={source} value={source}>
+                      {VERSUS_CONFIG_FILES[target][source].replace(".json", "")}
+                      {source === side ? " (varsayılan)" : ""}
+                    </option>
+                  ))}
+                  {matchPreset(target, side, overrides) === "custom" && <option value="custom">Özel</option>}
+                </select>
+              </label>
+              <span className="text-[10px] text-[#6F6B64]">
+                Seçilen, bu oyuncunun tüm ayarlarının yerine geçer; skin aynı kalır. Kaydet'e basana kadar kaydedilmez.
+              </span>
+            </div>
+          )}
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6F6B64]" strokeWidth={1.5} />
             <input

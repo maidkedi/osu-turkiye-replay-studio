@@ -1,18 +1,18 @@
 {
 	"General": {
-		"OsuSongsDir": "",
-		"OsuSkinsDir": "",
-		"OsuReplaysDir": "",
+		"OsuSongsDir": "D:\\osu!\\Songs",
+		"OsuSkinsDir": "D:\\osu!\\Skins",
+		"OsuReplaysDir": "D:\\osu!\\Replays",
 		"DiscordPresenceOn": true,
 		"UnpackOszFiles": true,
 		"VerboseImportLogs": false
 	},
 	"Graphics": {
-		"Width": 2560,
-		"Height": 1440,
-		"WindowWidth": 2560,
-		"WindowHeight": 1440,
-		"Fullscreen": false,
+		"Width": 1920,
+		"Height": 1080,
+		"WindowWidth": 1440,
+		"WindowHeight": 810,
+		"Fullscreen": true,
 		"VSync": false,
 		"FPSCap": 0,
 		"MSAA": 0,
@@ -203,8 +203,8 @@
 			"Opacity": 0.7,
 			"XOffset": 0,
 			"YOffset": 0,
-			"Mode": "Normal",
-			"ModsOnly": false,
+			"Mode": "Country",
+			"ModsOnly": true,
 			"AlignRight": false,
 			"HideOthers": false,
 			"ShowAvatars": false,
@@ -258,14 +258,14 @@
 		"AlwaysSkipIntro": false
 	},
 	"Skin": {
-		"CurrentSkin": "default",
-		"FallbackSkin": "default",
+		"CurrentSkin": "Prawilosc vJP without followpoints",
+		"FallbackSkin": "Prawilosc vJP without followpoints",
 		"UseColorsFromSkin": true,
 		"UseBeatmapColors": false,
 		"Cursor": {
 			"UseSkinCursor": true,
-			"Scale": 0.69,
-			"TrailScale": 0.94,
+			"Scale": 2,
+			"TrailScale": 1,
 			"ForceLongTrail": false,
 			"LongTrailLength": 2048,
 			"LongTrailDensity": 1

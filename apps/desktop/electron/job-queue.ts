@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   TemplateSchema,
+  resolveVersusProfile,
   type AppSettings,
   type RenderJobProgress,
   type RenderJobStage,
@@ -14,6 +15,7 @@ import {
   executeRenderJob,
   executeVersusRenderJob,
   type ExecuteRenderJobOptions,
+  type DanserLoginProvider,
   type ExecuteVersusRenderJobOptions
 } from "@osu-render/render-engine";
 import type {
@@ -33,6 +35,7 @@ export type VersusRenderJobExecutor = (
 export interface RenderJobQueueOptions {
   assetsRoot: string;
   getSettings: () => Promise<AppSettings>;
+  getDanserLogin?: DanserLoginProvider;
   executor?: RenderJobExecutor;
   versusExecutor?: VersusRenderJobExecutor;
   onUpdate?: (job: JobRecord) => void;
@@ -65,6 +68,7 @@ export function applyTimingOverridesToTemplate(
 export class RenderJobQueue {
   private readonly assetsRoot: string;
   private readonly getSettings: () => Promise<AppSettings>;
+  private readonly getDanserLogin?: DanserLoginProvider;
   private readonly executor: RenderJobExecutor;
   private readonly versusExecutor: VersusRenderJobExecutor;
   private readonly onUpdate?: (job: JobRecord) => void;
@@ -82,6 +86,7 @@ export class RenderJobQueue {
   constructor(options: RenderJobQueueOptions) {
     this.assetsRoot = options.assetsRoot;
     this.getSettings = options.getSettings;
+    this.getDanserLogin = options.getDanserLogin;
     this.executor = options.executor ?? executeRenderJob;
     this.versusExecutor = options.versusExecutor ?? executeVersusRenderJob;
     this.onUpdate = options.onUpdate;
@@ -328,6 +333,12 @@ export class RenderJobQueue {
       }
 
       const emitter = new EventEmitter();
+      const seenWarnings = new Set<string>();
+      emitter.on("job-warning", (message: string) => {
+        if (seenWarnings.has(message)) return;
+        seenWarnings.add(message);
+        this.appendLog(job, "warn", job.status as RenderJobStage, message);
+      });
       emitter.on("job-progress", (progress: RenderJobProgress) => {
         if (controller.signal.aborted) return;
         job.status = progress.stage;
@@ -359,6 +370,7 @@ export class RenderJobQueue {
         assetsRoot: this.assetsRoot,
         signal: controller.signal,
         emitter,
+        getDanserLogin: this.getDanserLogin,
         contextOverride: payload.contextOverride
       });
 
@@ -424,6 +436,12 @@ export class RenderJobQueue {
     try {
       const settings = await this.getSettings();
       const emitter = new EventEmitter();
+      const seenWarnings = new Set<string>();
+      emitter.on("job-warning", (message: string) => {
+        if (seenWarnings.has(message)) return;
+        seenWarnings.add(message);
+        this.appendLog(job, "warn", job.status as RenderJobStage, message);
+      });
       emitter.on("job-progress", (progress: RenderJobProgress) => {
         if (controller.signal.aborted) return;
         job.status = progress.stage;
@@ -452,15 +470,18 @@ export class RenderJobQueue {
           resolution: payload.resolution,
           ppRulesetMode: payload.ppRulesetMode ?? "auto",
           platformProfile: payload.platformProfile ?? "auto",
-          danserOverrides: payload.danserOverrides ?? settings.danserProfiles?.versus,
-          leftDanserOverrides: payload.leftDanserOverrides,
-          rightDanserOverrides: payload.rightDanserOverrides,
+          danserOverrides: payload.danserOverrides,
+          leftDanserOverrides:
+            payload.leftDanserOverrides ?? resolveVersusProfile(settings.danserProfiles, payload.layout, "left"),
+          rightDanserOverrides:
+            payload.rightDanserOverrides ?? resolveVersusProfile(settings.danserProfiles, payload.layout, "right"),
           contextOverride: payload.contextOverride
         },
         settings,
         assetsRoot: this.assetsRoot,
         signal: controller.signal,
         emitter,
+        getDanserLogin: this.getDanserLogin,
         contextOverride: payload.contextOverride
       });
 

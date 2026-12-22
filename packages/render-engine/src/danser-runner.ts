@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { withScoreboardRetry } from "./danser-credentials.js";
 import { killProcessTree } from "./process-utils.js";
 
 export interface DanserPass1Options {
@@ -127,6 +128,17 @@ async function findOutputMp4(
 }
 
 export async function runDanserPass1(
+  options: DanserPass1Options,
+  emitter?: EventEmitter
+): Promise<{ rawVideoPath: string }> {
+  return withScoreboardRetry(
+    (attemptEmitter, signal) => runDanserOnce({ ...options, signal }, attemptEmitter),
+    emitter,
+    options.signal
+  );
+}
+
+async function runDanserOnce(
   options: DanserPass1Options,
   emitter?: EventEmitter
 ): Promise<{ rawVideoPath: string }> {

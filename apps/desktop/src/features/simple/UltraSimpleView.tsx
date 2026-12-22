@@ -27,6 +27,11 @@ import { withManualAvatar } from "../avatar/avatar-helpers";
 import { DropZoneCard } from "../dashboard/DropZoneCard";
 import { DEFAULT_TIMING } from "../dashboard/defaults";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
+import { resolveVersusProfile, type DanserProfiles } from "@osu-render/contracts";
+import { VersusPlayerSettings } from "../versus/VersusPlayerSettings";
+import { danserDefaults } from "../danser/danser-defaults";
+import { LeaderboardControl } from "../danser/LeaderboardControl";
+import { applyLeaderboardMode, readLeaderboardMode } from "../danser/leaderboard";
 import { countOverrideLeaves } from "../danser/danser-helpers";
 import {
   CursorSizeControl,
@@ -321,7 +326,8 @@ export function UltraSimpleView({
           customBackgroundPath: null,
           resolution: { width: 1920, height: 1080, fps: 60 },
           ppRulesetMode: "auto",
-          danserOverrides: settingsRef.current.danserProfiles?.versus,
+          leftDanserOverrides: resolveVersusProfile(settingsRef.current.danserProfiles, "landscape_16_9", "left"),
+          rightDanserOverrides: resolveVersusProfile(settingsRef.current.danserProfiles, "landscape_16_9", "right"),
           contextOverride: vsCtx
         });
         activeJobIdRef.current = job.jobId;
@@ -654,19 +660,17 @@ export function UltraSimpleView({
         >
           <Sliders className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
           <span>Danser</span>
-          {countOverrideLeaves(
-            simpleMode === "versus"
-              ? settingsRef.current.danserProfiles?.versus
-              : settingsRef.current.danserProfiles?.solo
-          ) > 0 && (
-            <span className="font-mono text-[11px] tabular-nums text-[#E9E4DA]">
-              {countOverrideLeaves(
-                simpleMode === "versus"
-                  ? settingsRef.current.danserProfiles?.versus
-                  : settingsRef.current.danserProfiles?.solo
-              )}
-            </span>
-          )}
+          {(() => {
+            const profiles = settingsRef.current.danserProfiles;
+            const counts = (
+              simpleMode === "versus"
+                ? (["left", "right"] as const).map((side) => resolveVersusProfile(profiles, "landscape_16_9", side))
+                : [profiles?.solo]
+            ).map(countOverrideLeaves);
+            return counts.some((n) => n > 0) ? (
+              <span className="font-mono text-[11px] tabular-nums text-[#E9E4DA]">{counts.join(" / ")}</span>
+            ) : null;
+          })()}
         </button>
       </header>
 
@@ -998,29 +1002,43 @@ export function UltraSimpleView({
           )}
 
           {(() => {
-            const profileKey = simpleMode === "versus" ? "versus" : "solo";
-            const currentProfile = settingsRef.current.danserProfiles?.[profileKey];
+            const currentProfile = settingsRef.current.danserProfiles?.solo;
+            const saveProfiles = (danserProfiles: DanserProfiles) => {
+              const updated: AppSettings = { ...settingsRef.current, danserProfiles };
+              settingsRef.current = updated;
+              onSettingsChange?.(updated);
+              void window.osuStudio.settings.save(updated).catch(() => {});
+            };
+            const saveProfile = (solo: Record<string, unknown>) =>
+              saveProfiles({ versus: {}, ...settingsRef.current.danserProfiles, solo });
+            if (simpleMode === "versus") {
+              return (
+                <div className="rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-4 py-3">
+                  <VersusPlayerSettings
+                    profiles={settingsRef.current.danserProfiles}
+                    layout="landscape_16_9"
+                    disabled={isBusy}
+                    onChange={(update) => saveProfiles(update(settingsRef.current.danserProfiles))}
+                  />
+                </div>
+              );
+            }
             return (
               <div className="rounded-lg border border-[rgba(233,228,218,0.08)] bg-[#1B1F23] px-4 py-3">
                 <CursorSizeControl
-                  label={simpleMode === "versus" ? "İmleç boyutu (1v1 Standard)" : "İmleç boyutu (Standard)"}
+                  label="İmleç boyutu (Standard)"
                   compact
-                  value={readCursorScale(currentProfile)}
-                  onChange={(nextScale) => {
-                    const prevProfiles = settingsRef.current.danserProfiles ?? { solo: {}, versus: {} };
-                    const nextProfile = applyCursorScale(currentProfile, nextScale);
-                    const updated: AppSettings = {
-                      ...settingsRef.current,
-                      danserProfiles: {
-                        ...prevProfiles,
-                        [profileKey]: nextProfile
-                      }
-                    };
-                    settingsRef.current = updated;
-                    onSettingsChange?.(updated);
-                    void window.osuStudio.settings.save(updated).catch(() => {});
-                  }}
+                  value={readCursorScale(currentProfile, danserDefaults("solo"))}
+                  defaultValue={readCursorScale(undefined, danserDefaults("solo"))}
+                  onChange={(nextScale) => saveProfile(applyCursorScale(currentProfile, nextScale))}
                 />
+                <div className="mt-3">
+                  <LeaderboardControl
+                    value={readLeaderboardMode(currentProfile, danserDefaults("solo"))}
+                    disabled={isBusy}
+                    onChange={(mode) => saveProfile(applyLeaderboardMode(currentProfile, mode))}
+                  />
+                </div>
               </div>
             );
           })()}
@@ -1112,18 +1130,11 @@ export function UltraSimpleView({
 
       <DanserSettingsModal
         open={danserModalOpen}
-        profileKey={simpleMode === "versus" ? "versus" : "solo"}
-        profileLabel={simpleMode === "versus" ? "1v1 Karşılaştırma" : "Tekli Render"}
+        target={simpleMode === "versus" ? "landscape_16_9" : "solo"}
+        profileLabel={simpleMode === "versus" ? "1v1 yatay" : "Tekli Render"}
         onClose={() => setDanserModalOpen(false)}
-        onSaved={(next) => {
-          const prevProfiles = settingsRef.current.danserProfiles ?? { solo: {}, versus: {} };
-          const updated = {
-            ...settingsRef.current,
-            danserProfiles: {
-              ...prevProfiles,
-              [simpleMode === "versus" ? "versus" : "solo"]: next
-            }
-          };
+        onSaved={(danserProfiles) => {
+          const updated: AppSettings = { ...settingsRef.current, danserProfiles };
           settingsRef.current = updated;
           onSettingsChange?.(updated);
         }}

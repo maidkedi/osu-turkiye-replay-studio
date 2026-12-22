@@ -92,6 +92,14 @@ export interface ResolveReplayResult {
   warnings: string[];
 }
 
+/** Browser login to osu!, used for country leaderboards. */
+export interface OsuLoginStatus {
+  hasApiDetails: boolean;
+  /** Must be listed as a callback URL on the user's osu! API app. */
+  callbackUrl: string;
+  user: { username: string; countryCode: string; isSupporter: boolean } | null;
+}
+
 export interface ResolveProfileRequest {
   query: string;
   /** Mode the ranks are for (0 osu!, 1 taiko, 2 catch, 3 mania); osu! when left out. */
@@ -301,6 +309,11 @@ export interface OsuStudioApi {
       req: ResolveProfileRequest
     ): Promise<{ player: RenderContext["player"]; warnings: string[] }>;
     listSkins(): Promise<string[]>;
+    loginStatus(): Promise<OsuLoginStatus>;
+    /** Opens osu! in the browser and resolves once the user has logged in there. */
+    login(): Promise<OsuLoginStatus>;
+    cancelLogin(): Promise<void>;
+    logout(): Promise<OsuLoginStatus>;
   };
   composer: {
     renderPreview(req: ComposerPreviewRequest): Promise<ComposerPreviewResult>;
@@ -356,9 +369,6 @@ export interface OsuStudioApi {
   settings: {
     get(): Promise<AppSettings>;
     save(settings: AppSettings): Promise<AppSettings>;
-  };
-  danser: {
-    getBaseConfig(): Promise<Record<string, unknown>>;
   };
   shorts: {
     probeVideo(filePath: string): Promise<ShortsProbeResult>;

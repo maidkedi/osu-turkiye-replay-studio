@@ -33,6 +33,9 @@ import { withManualAvatar } from "../avatar/avatar-helpers";
 import { DropZoneCard } from "./DropZoneCard";
 import { LivePreviewPanel } from "./LivePreviewPanel";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
+import { danserDefaults } from "../danser/danser-defaults";
+import { LeaderboardControl } from "../danser/LeaderboardControl";
+import { applyLeaderboardMode, readLeaderboardMode } from "../danser/leaderboard";
 import { countOverrideLeaves } from "../danser/danser-helpers";
 import {
   CursorSizeControl,
@@ -203,6 +206,15 @@ export function DashboardView({
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [danserModalOpen, setDanserModalOpen] = useState(false);
   const [danserOverrides, setDanserOverrides] = useState<Record<string, unknown>>({});
+  const persistSoloProfile = useCallback((solo: Record<string, unknown>) => {
+    setDanserOverrides(solo);
+    void window.osuStudio.settings
+      .get()
+      .then((s) =>
+        window.osuStudio.settings.save({ ...s, danserProfiles: { versus: {}, ...s.danserProfiles, solo } })
+      )
+      .catch(() => {});
+  }, []);
 
   const toastCounterRef = useRef(0);
   const activeResolveRequestIdRef = useRef<string | null>(null);
@@ -1505,23 +1517,19 @@ export function DashboardView({
             <div className="border-t border-[rgba(233,228,218,0.08)] pt-4">
               <CursorSizeControl
                 label="İmleç boyutu (Danser)"
-                value={readCursorScale(danserOverrides)}
+                value={readCursorScale(danserOverrides, danserDefaults("solo"))}
+                defaultValue={readCursorScale(undefined, danserDefaults("solo"))}
                 disabled={!formatGameModeBadge(context.score.gameMode).isStandard}
                 disabledReason={`${formatGameModeBadge(context.score.gameMode).label} modunda otomatik ${formatGameModeBadge(context.score.gameMode).engine} kullanılır.`}
-                onChange={(nextScale) => {
-                  const updated = applyCursorScale(danserOverrides, nextScale);
-                  setDanserOverrides(updated);
-                  void window.osuStudio.settings.get().then((s) =>
-                    window.osuStudio.settings.save({
-                      ...s,
-                      danserProfiles: {
-                        solo: updated,
-                        versus: s.danserProfiles?.versus ?? {}
-                      }
-                    })
-                  ).catch(() => {});
-                }}
+                onChange={(nextScale) => persistSoloProfile(applyCursorScale(danserOverrides, nextScale))}
               />
+              <div className="mt-4">
+                <LeaderboardControl
+                  value={readLeaderboardMode(danserOverrides, danserDefaults("solo"))}
+                  disabled={!formatGameModeBadge(context.score.gameMode).isStandard}
+                  onChange={(mode) => persistSoloProfile(applyLeaderboardMode(danserOverrides, mode))}
+                />
+              </div>
             </div>
 
             <div className="border-t border-[rgba(233,228,218,0.08)] pt-4">
@@ -1632,10 +1640,10 @@ export function DashboardView({
 
       <DanserSettingsModal
         open={danserModalOpen}
-        profileKey="solo"
+        target="solo"
         profileLabel="Tekli render (Dashboard)"
         onClose={() => setDanserModalOpen(false)}
-        onSaved={(next) => setDanserOverrides(next)}
+        onSaved={(profiles) => setDanserOverrides(profiles.solo)}
       />
     </div>
   );
