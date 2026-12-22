@@ -95,7 +95,8 @@ export function probeNvencSupport(ffmpegPath: string): Promise<boolean> {
           "-hide_banner",
           "-loglevel", "error",
           "-f", "lavfi",
-          "-i", "color=c=black:s=64x64:d=0.1",
+          // NVENC refuses very small frames (64x64 fails even on an RTX 2060), so keep this larger.
+          "-i", "color=c=black:s=256x256:d=0.1",
           "-frames:v", "1",
           "-c:v", "h264_nvenc",
           "-f", "null",

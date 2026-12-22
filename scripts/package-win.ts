@@ -412,7 +412,8 @@ exports.default = async function afterPack(context) {
       {
         from: path.join(repoRoot, "bin", "danser"),
         to: "runtime/bin/danser",
-        filter: ["**/*", "!danser.log"]
+        // Leave out what danser saved on this PC; it creates these again when needed.
+        filter: ["**/*", "!danser.log", "!danser.db", "!settings/**", "!replays/**"]
       },
       {
         from: path.join(repoRoot, "bin", "ffmpeg"),
@@ -450,6 +451,7 @@ exports.default = async function afterPack(context) {
     ...(buildSetup
       ? {
           nsis: {
+            include: path.join(repoRoot, "scripts", "installer.nsh"),
             oneClick: false,
             perMachine: false,
             allowToChangeInstallationDirectory: true,

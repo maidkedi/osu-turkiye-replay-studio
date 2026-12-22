@@ -182,6 +182,15 @@ export function App() {
 
   const nvencReady = Boolean(bootstrapStatus?.ffmpeg.nvencSmokeTestPassed);
   const engineReady = Boolean(bootstrapStatus?.ok);
+  // Renderlarla aynı kural: elle seçilen kodlayıcı kullanılır, "auto" ise ekran kartına bakılır.
+  const encoderLabel =
+    appSettings && appSettings.preferredEncoder !== "auto"
+      ? appSettings.preferredEncoder
+      : bootstrapStatus
+        ? nvencReady
+          ? "h264_nvenc"
+          : "libx264"
+        : "…";
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#141619] text-[#E9E4DA]">
@@ -261,7 +270,7 @@ export function App() {
             <div className="flex items-center justify-between text-[11px]">
               <span className="text-[#6F6B64]">Kodlayıcı</span>
               <span className="font-mono text-[#A6A199] tabular-nums">
-                {nvencReady ? "h264_nvenc" : "libx264"}
+                {encoderLabel}
               </span>
             </div>
           </button>

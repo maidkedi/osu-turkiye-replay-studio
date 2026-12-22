@@ -218,13 +218,14 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
 
   // ── 1. bootstrap:* ──────────────────────────────────────────────────────
   ipcMain.handle("bootstrap:getStatus", async (): Promise<BootstrapStatus | null> => {
+    // Kayıtlı durum eski bir sürümden kalmış olabilir; paketli uygulama her açılışta yeniden bakar.
+    if (roots.isPackaged) {
+      return buildLiveBootstrapStatus(roots);
+    }
     try {
       const raw = await readFile(roots.bootstrapStatusPath, "utf8");
       return BootstrapStatusSchema.parse(JSON.parse(raw));
     } catch {
-      if (roots.isPackaged) {
-        return buildLiveBootstrapStatus(roots);
-      }
       return null;
     }
   });

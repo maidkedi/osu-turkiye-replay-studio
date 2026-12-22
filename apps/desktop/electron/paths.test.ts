@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,8 @@ import {
   getAppRoots,
   loadSettings,
   readBeatmapDirectoryFromOsuCfg,
-  resolveDefaultOsuDirs
+  resolveDefaultOsuDirs,
+  saveSettings
 } from "./paths.js";
 
 describe("paths Linux portability", () => {
@@ -51,7 +52,7 @@ describe("paths Linux portability", () => {
     const defaults = buildDefaultSettings(roots, "win32");
     expect(defaults.danserBinPath.endsWith("danser-cli.exe")).toBe(true);
     expect(defaults.ffmpegBinPath.endsWith("ffmpeg.exe")).toBe(true);
-    expect(defaults.preferredEncoder).toBe("h264_nvenc");
+    expect(defaults.preferredEncoder).toBe("auto");
   });
 
   it("parses BeatmapDirectory from osu!.<user>.cfg and auto-upgrades fallback settings", async () => {
@@ -109,6 +110,80 @@ describe("paths Linux portability", () => {
       expect(loaded.osuSongsDir).toBe(customSongsDir);
       expect(loaded.beatmapMirrors).toContain("https://osu.direct/api/d");
       expect(loaded.beatmapMirrors).toContain("https://beatconnect.io/b");
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("installed Windows app data", () => {
+  it("keeps data out of the install folder and follows moved folders", async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), "osu-installed-"));
+    try {
+      const exeDir = path.join(tmp, "app");
+      const userData = path.join(tmp, "appdata");
+      const rootsNow = () =>
+        getAppRoots({
+          isPackaged: true,
+          platform: "win32",
+          execPath: path.join(exeDir, "OsuReplayStudio.exe"),
+          userDataPath: userData
+        });
+      await mkdir(exeDir, { recursive: true });
+      await writeFile(path.join(exeDir, "Uninstall OsuReplayStudio.exe"), "");
+      expect(rootsNow().dataRoot).toBe(userData);
+
+      // Not moved yet: keep using the old folder instead of starting empty.
+      const oldData = path.join(exeDir, "data");
+      await mkdir(path.join(oldData, "workspace"), { recursive: true });
+      expect(rootsNow().dataRoot).toBe(oldData);
+
+      await rm(oldData, { recursive: true });
+      const roots = rootsNow();
+      await saveSettings(roots, {
+        ...buildDefaultSettings(roots),
+        outputDir: path.join(oldData, "workspace", "output"),
+        cacheDir: path.join(oldData, "workspace", "cache"),
+        osuApi: { clientId: "123", clientSecret: "test" }
+      });
+      const loaded = await loadSettings(roots);
+      expect(loaded.outputDir).toBe(path.join(userData, "workspace", "output"));
+      expect(loaded.cacheDir).toBe(path.join(userData, "workspace", "cache"));
+      expect(loaded.osuApi.clientId).toBe("123");
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("settings file safety", () => {
+  it("keeps API details when settings are saved and loaded at the same time", async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), "osu-settings-race-"));
+    try {
+      const roots = getAppRoots({
+        isPackaged: true,
+        platform: "win32",
+        execPath: path.join(tmp, "OsuReplayStudio.exe"),
+        dataRootOverride: tmp
+      });
+      const base = await loadSettings(roots);
+      const withApi = { ...base, osuApi: { clientId: "123", clientSecret: "test" } };
+      await saveSettings(roots, withApi);
+
+      // Save and load in separate loops, so loads keep landing in the middle of a save.
+      const end = Date.now() + 1500;
+      let lost = 0;
+      const saver = async () => {
+        while (Date.now() < end) await saveSettings(roots, withApi);
+      };
+      const loader = async () => {
+        while (Date.now() < end) {
+          if ((await loadSettings(roots)).osuApi.clientId !== "123") lost++;
+        }
+      };
+      await Promise.all([saver(), loader(), loader()]);
+      expect(lost).toBe(0);
+      expect(await readdir(path.dirname(roots.settingsPath))).toEqual(["app-settings.json"]);
     } finally {
       await rm(tmp, { recursive: true, force: true });
     }
