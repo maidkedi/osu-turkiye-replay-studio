@@ -45,6 +45,7 @@ import {
 } from "../danser/CursorSizeControl";
 import {
   AUDIO_MODE_OPTIONS,
+  DEFAULT_VERSUS_AUDIO_MODE,
   BACKGROUND_PRESET_OPTIONS,
   PLAYSTYLE_OPTIONS,
   RESOLUTION_OPTIONS,
@@ -114,7 +115,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
 
   const [layout, setLayout] = useState<VersusLayout>("landscape_16_9");
   const [statsSource, setStatsSource] = useState<VersusStatsSource>("left");
-  const [audioMode, setAudioMode] = useState<VersusAudioMode>("left");
+  const [audioMode, setAudioMode] = useState<VersusAudioMode>(DEFAULT_VERSUS_AUDIO_MODE);
   const [backgroundPreset, setBackgroundPreset] = useState<VersusBackgroundPreset>("osutr_default");
   const [customBgPath, setCustomBgPath] = useState<string | null>(null);
   const [resolution, setResolution] = useState<VersusResolution>(RESOLUTION_OPTIONS[0].value);

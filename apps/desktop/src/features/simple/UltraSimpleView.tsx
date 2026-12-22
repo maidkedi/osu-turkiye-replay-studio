@@ -35,6 +35,7 @@ import {
 } from "../danser/CursorSizeControl";
 import {
   AUDIO_MODE_OPTIONS,
+  DEFAULT_VERSUS_AUDIO_MODE,
   BACKGROUND_PRESET_OPTIONS,
   buildVersusRenderContext,
   formatReplayDateFromIso
@@ -63,7 +64,7 @@ export function UltraSimpleView({
   const [rightReplayPath, setRightReplayPath] = useState<string | null>(null);
   const [rightOskFilePath, setRightOskFilePath] = useState<string | null>(null);
   const [rightSelectedSkinName, setRightSelectedSkinName] = useState<string>("");
-  const [vsAudioMode, setVsAudioMode] = useState<VersusAudioMode>("left");
+  const [vsAudioMode, setVsAudioMode] = useState<VersusAudioMode>(DEFAULT_VERSUS_AUDIO_MODE);
   const [vsBgPreset, setVsBgPreset] = useState<VersusBackgroundPreset>("osutr_default");
 
   // Remember ONLY .osutpl paths across launches; replay & skin always reset.

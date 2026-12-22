@@ -30,8 +30,10 @@ export const BACKGROUND_PRESET_OPTIONS: Array<{
 export const AUDIO_MODE_OPTIONS = [
   { id: "left" as const, label: "Sol Oyuncu Sesi" },
   { id: "right" as const, label: "Sağ Oyuncu Sesi" },
-  { id: "stereo_hitsounds" as const, label: "Müzik Ortak + Stereo Hitsound" }
+  { id: "stereo_hitsounds" as const, label: "Müzik Ortak + Stereo Hitsound (EZ Modu Hariç)" }
 ];
+
+export const DEFAULT_VERSUS_AUDIO_MODE = "stereo_hitsounds" as const;
 
 export const RESOLUTION_OPTIONS: Array<{ label: string; value: VersusResolution }> = [
   { label: "1080p 60fps", value: { width: 1920, height: 1080, fps: 60 } },
