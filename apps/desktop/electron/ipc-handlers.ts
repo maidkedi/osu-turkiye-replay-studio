@@ -483,11 +483,16 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
     async (_event, req: ResolveProfileRequest) => {
       const settings = await loadSettings(roots);
       const query = normalizeProfileQuery(req.query);
-      return resolvePlayerProfile(query, {
+      const warnings: string[] = [];
+      const player = await resolvePlayerProfile(query, {
         clientId: settings.osuApi.clientId,
         clientSecret: settings.osuApi.clientSecret,
-        cacheDir: settings.cacheDir
+        cacheDir: settings.cacheDir,
+        onWarning: (message) => {
+          if (!warnings.includes(message)) warnings.push(message);
+        }
       });
+      return { player, warnings };
     }
   );
 

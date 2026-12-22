@@ -287,6 +287,7 @@ export function UltraSimpleView({
         }
         setNeedsOsz(false);
         setPercent(12);
+        setErrorText([...new Set([...leftRes.warnings, ...rightRes.warnings])].join(" ") || null);
         const vsCtx = buildVersusRenderContext({
           leftContext: leftRes.context,
           rightContext: rightRes.context,
@@ -383,6 +384,7 @@ export function UltraSimpleView({
 
       setNeedsOsz(false);
       setPercent(12);
+      setErrorText(resolved.warnings.join(" ") || null);
 
       // 3. Enqueue full render job.
       const job = await window.osuStudio.jobs.enqueue({
@@ -446,6 +448,7 @@ export function UltraSimpleView({
         }
         setNeedsOsz(false);
         setPercent(70);
+        setErrorText([...new Set([...leftRes.warnings, ...rightRes.warnings])].join(" ") || null);
         const vsCtx = buildVersusRenderContext({
           leftContext: leftRes.context,
           rightContext: rightRes.context,
@@ -514,6 +517,7 @@ export function UltraSimpleView({
 
       setNeedsOsz(false);
       setPercent(75);
+      setErrorText(resolved.warnings.join(" ") || null);
 
       const exported = await window.osuStudio.composer.exportImage({
         template: thumbImported.template,

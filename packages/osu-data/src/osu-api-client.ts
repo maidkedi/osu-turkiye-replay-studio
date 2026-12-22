@@ -1,5 +1,5 @@
 import dns from "node:dns";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
@@ -24,11 +24,18 @@ export interface OsuApiOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   gameMode?: number;
+  /**
+   * Profil çekilemeyip yedek bilgiye düşüldüğünde nedeni (Türkçe, kullanıcıya gösterilebilir).
+   * Verilmezse eskisi gibi sessizce yedeğe düşülür.
+   */
+  onWarning?: (message: string) => void;
 }
 
 interface CachedToken {
   accessToken: string;
   expiresAtMs: number;
+  /** Token'ı hangi OAuth uygulamasının aldığı: ayarlarda Client ID değişirse eski token kullanılmaz. */
+  clientId?: string;
 }
 
 const TOKEN_URL = "https://osu.ppy.sh/oauth/token";
@@ -82,6 +89,22 @@ function tokenCachePath(options: OsuApiOptions): string {
   return path.join(options.cacheDir, "osu-api-token.json");
 }
 
+/**
+ * Önbellekteki token'ı siler. osu! bir token'ı süresi dolmadan da geçersiz sayabilir (OAuth
+ * uygulaması silinmiş/yenilenmiş, secret değişmiş): o durumda 401 gelir ve yeni token alınmalıdır.
+ */
+async function forgetCachedToken(options: OsuApiOptions): Promise<void> {
+  await rm(tokenCachePath(options), { force: true }).catch(() => {});
+}
+
+function describeError(err: unknown): string {
+  if (err instanceof Error) {
+    if (err.name === "TimeoutError" || err.name === "AbortError") return "istek zaman aşımına uğradı";
+    return err.message;
+  }
+  return String(err);
+}
+
 export async function getOsuClientCredentialsToken(
   options: OsuApiOptions
 ): Promise<string | null> {
@@ -102,7 +125,9 @@ export async function getOsuClientCredentialsToken(
       parsed.accessToken.length > 0 &&
       typeof parsed.expiresAtMs === "number" &&
       Number.isFinite(parsed.expiresAtMs) &&
-      parsed.expiresAtMs - Date.now() > TOKEN_SKEW_MS
+      parsed.expiresAtMs - Date.now() > TOKEN_SKEW_MS &&
+      // Eski önbellek dosyalarında clientId yok: onları da geçerli say (ilk 401'de zaten yenilenir).
+      (parsed.clientId === undefined || parsed.clientId === clientId)
     ) {
       return parsed.accessToken;
     }
@@ -128,7 +153,14 @@ export async function getOsuClientCredentialsToken(
       signal: createApiSignal(options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS, options.signal)
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      options.onWarning?.(
+        response.status === 400 || response.status === 401
+          ? `osu! API erişim izni alınamadı (HTTP ${response.status}): Ayarlar'daki Client ID / Client Secret yanlış ya da OAuth uygulaması silinmiş olabilir.`
+          : `osu! API erişim izni alınamadı (HTTP ${response.status}).`
+      );
+      return null;
+    }
 
     const payload = (await response.json()) as unknown;
     if (payload === null || typeof payload !== "object") return null;
@@ -147,14 +179,15 @@ export async function getOsuClientCredentialsToken(
 
     try {
       await mkdir(options.cacheDir, { recursive: true });
-      const cached: CachedToken = { accessToken, expiresAtMs };
+      const cached: CachedToken = { accessToken, expiresAtMs, clientId };
       await writeFile(cachePath, JSON.stringify(cached, null, 2), "utf8");
     } catch {
       // caching is best effort only
     }
 
     return accessToken;
-  } catch {
+  } catch (err) {
+    options.onWarning?.(`osu! API erişim izni alınamadı: ${describeError(err)}.`);
     return null;
   }
 }
@@ -190,15 +223,23 @@ export async function resolvePlayerProfile(
   options: OsuApiOptions
 ): Promise<RenderPlayer> {
   const fallbackPlayer = buildFallbackPlayer(usernameOrId, options);
-
-  const token = await getOsuClientCredentialsToken(options);
-  if (!token) {
+  // API bilgisi hiç girilmemişse bu bilinçli bir çevrimdışı kullanım: uyarı yok.
+  const hasCredentials = resolveClientId(options) !== null && resolveClientSecret(options) !== null;
+  const fallbackWithWarning = (reason: string): RenderPlayer => {
+    options.onWarning?.(
+      `osu! profili alınamadı (${reason}); avatar, ülke ve sıralama olmadan devam ediliyor.`
+    );
     return RenderPlayerSchema.parse(fallbackPlayer);
+  };
+
+  let token = await getOsuClientCredentialsToken(options);
+  if (!token) {
+    return hasCredentials ? fallbackWithWarning("erişim izni yok") : RenderPlayerSchema.parse(fallbackPlayer);
   }
 
   const fetchFn = resolveFetch(options);
   if (!fetchFn) {
-    return RenderPlayerSchema.parse(fallbackPlayer);
+    return fallbackWithWarning("ağ erişimi yok");
   }
 
   if (options.signal?.aborted) {
@@ -217,23 +258,39 @@ export async function resolvePlayerProfile(
     const endpoint = `https://osu.ppy.sh/api/v2/users/${encodeURIComponent(
       usernameOrId.trim()
     )}/${modeSlug}`;
+    const requestProfile = (bearer: string): Promise<Response> =>
+      fetchFn(endpoint, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          Accept: "application/json"
+        },
+        signal: createApiSignal(options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS, options.signal)
+      });
 
-    const response = await fetchFn(endpoint, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json"
-      },
-      signal: createApiSignal(options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS, options.signal)
-    });
+    let response = await requestProfile(token);
+
+    // Önbellekteki token süresi dolmadan geçersizleşmiş olabilir: bir kez yenisini alıp tekrar dene.
+    if (response.status === 401) {
+      await forgetCachedToken(options);
+      token = await getOsuClientCredentialsToken(options);
+      if (!token) {
+        return fallbackWithWarning("erişim izni yenilenemedi");
+      }
+      response = await requestProfile(token);
+    }
 
     if (!response.ok) {
-      return RenderPlayerSchema.parse(fallbackPlayer);
+      return fallbackWithWarning(
+        response.status === 404
+          ? `"${usernameOrId.trim()}" adlı oyuncu bulunamadı; adını değiştirmiş olabilir, ID ile deneyin`
+          : `HTTP ${response.status}`
+      );
     }
 
     const payload = (await response.json()) as unknown;
     if (payload === null || typeof payload !== "object") {
-      return RenderPlayerSchema.parse(fallbackPlayer);
+      return fallbackWithWarning("beklenmeyen cevap");
     }
 
     const record = payload as Record<string, unknown>;
@@ -332,9 +389,12 @@ export async function resolvePlayerProfile(
       ...(playstyle ? { playstyle } : {})
     };
 
-    return RenderPlayerSchema.parse(player);
-  } catch {
-    return RenderPlayerSchema.parse(fallbackPlayer);
+    const parsed = RenderPlayerSchema.safeParse(player);
+    if (parsed.success) return parsed.data;
+    return fallbackWithWarning(`profil verisi geçersiz: ${parsed.error.issues[0]?.message ?? "?"}`);
+  } catch (err) {
+    if (options.signal?.aborted) return RenderPlayerSchema.parse(fallbackPlayer);
+    return fallbackWithWarning(describeError(err));
   }
 }
 
