@@ -113,6 +113,20 @@ export async function buildRenderContextWithMeta(
     onWarning: pushWarning
   };
 
+  const profileKey =
+    firstNonEmptyString(options.profileOverride) ||
+    replay.playerName.trim() ||
+    "Player";
+
+  // Started before the beatmap search, so a slow map download cannot use up the profile's time.
+  const playerPromise = resolvePlayerProfile(profileKey, {
+    ...apiOptions,
+    gameMode: replay.gameMode,
+    fallback: options.playerFallback ?? {}
+  });
+  // Awaited below; this only avoids an unhandled rejection if the beatmap search throws first.
+  playerPromise.catch(() => {});
+
   if (resolvedOsuPath === null) {
     const onStage = (stage: "osu_db" | "songs_scan" | "mirror_lookup" | "mirror_download", message: string): void => {
       if (stage === "osu_db" || stage === "songs_scan") {
@@ -258,20 +272,15 @@ export async function buildRenderContextWithMeta(
     mods: replay.mods
   });
 
-  const profileKey =
-    firstNonEmptyString(options.profileOverride) ||
-    replay.playerName.trim() ||
-    "Player";
-
   options.onProgress?.("fetching_api", "osu! API profili çekiliyor...");
   const [player, apiScorePp] = await Promise.all([
-    resolvePlayerProfile(profileKey, {
-      ...apiOptions,
-      gameMode: replay.gameMode,
-      fallback: options.playerFallback ?? {}
-    }),
+    playerPromise,
     resolveOfficialScorePp(replay.onlineScoreId, apiOptions)
   ]);
+  if (options.signal?.aborted && player.userId === null) {
+    // Cut off before the profile arrived: fail instead of returning a player without avatar and rank.
+    throw new Error("Replay çözümleme profil alınamadan kesildi.");
+  }
 
   const context = RenderContextSchema.parse({
     player,
