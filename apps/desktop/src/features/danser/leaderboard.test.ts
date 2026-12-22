@@ -6,8 +6,8 @@ const solo = danserDefaults("solo");
 const all = [solo, danserDefaults("landscape_16_9"), danserDefaults("shorts_9_16", "right")];
 
 describe("leaderboard", () => {
-  it("shows the default file's own choice until the user picks one", () => {
-    expect(readLeaderboardMode(undefined, solo)).toBe("country");
+  it("is off by default for solo and every 1v1 player", () => {
+    expect(readLeaderboardMode(undefined, solo)).toBe("off");
     expect(readLeaderboardMode({}, danserDefaults("landscape_16_9", "left"))).toBe("off");
     expect(readLeaderboardMode({}, danserDefaults("shorts_9_16", "right"))).toBe("off");
   });
@@ -23,7 +23,7 @@ describe("leaderboard", () => {
   });
 
   it("returns to global from a mode picked in the danser window", () => {
-    const friends = { Gameplay: { ScoreBoard: { HideOthers: false, Mode: "Friends" } } };
+    const friends = { Gameplay: { ScoreBoard: { Show: true, HideOthers: false, Mode: "Friends" } } };
     expect(readLeaderboardMode(friends, solo)).toBe("custom");
     expect(readLeaderboardMode(applyLeaderboardMode(friends, "global"), solo)).toBe("global");
   });

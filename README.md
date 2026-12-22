@@ -5,22 +5,22 @@ osu! replay videoları, **osu!türkiye HUD**, **YouTube Thumbnail** ve **1v1 Kar
 ## Kurulum (Son Kullanıcı)
 
 ### Windows
-1. Sağdaki **Releases** bölümünden `OsuTurkiyeReplayStudio-Setup-1.1.0.exe` dosyasını indirip çalıştırın.
+1. Sağdaki **Releases** bölümünden `OsuTurkiyeReplayStudio-Setup-1.2.0.exe` dosyasını indirip çalıştırın.
 2. Yönetici izni gerekmez (kullanıcı klasörüne kurulur) ve masaüstü kısayolu otomatik oluşur.
 3. Ek kurulum gerekmez: **danser-go**, **FFmpeg / FFprobe**, **rosu-pp-202607 (WASM)**, **Metropolis** fontları, bayraklar, mod/grade ikonları ve osu!türkiye şablonları paket içindedir.
 4. NVIDIA ekran kartı varsa otomatik `h264_nvenc`, yoksa `libx264` (CPU) kodlayıcı kullanılır.
 5. osu! kuruluysa `%LOCALAPPDATA%\osu!` dizini otomatik bulunur; değilse harita mirror'lardan indirilir veya elle `.osz` bırakılabilir.
 
 ### Linux (x64)
-- **AppImage (`OsuTurkiyeReplayStudio-1.1.0-linux-x86_64.AppImage`):**
+- **AppImage (`OsuTurkiyeReplayStudio-1.2.0-linux-x86_64.AppImage`):**
   ```bash
-  chmod +x OsuTurkiyeReplayStudio-1.1.0-linux-x86_64.AppImage
-  ./OsuTurkiyeReplayStudio-1.1.0-linux-x86_64.AppImage
+  chmod +x OsuTurkiyeReplayStudio-1.2.0-linux-x86_64.AppImage
+  ./OsuTurkiyeReplayStudio-1.2.0-linux-x86_64.AppImage
   ```
   > Ubuntu 24.04 AppArmor sandbox hatası olursa `--no-sandbox` ekleyin; FUSE kurulu değilse `.tar.gz` sürümünü kullanın.
-- **Taşınabilir `.tar.gz` (`OsuTurkiyeReplayStudio-1.1.0-linux-x64.tar.gz`):**
+- **Taşınabilir `.tar.gz` (`OsuTurkiyeReplayStudio-1.2.0-linux-x64.tar.gz`):**
   ```bash
-  tar -xzf OsuTurkiyeReplayStudio-1.1.0-linux-x64.tar.gz
+  tar -xzf OsuTurkiyeReplayStudio-1.2.0-linux-x64.tar.gz
   cd OsuTurkiyeReplayStudio-*
   ./run.sh
   ```
@@ -47,5 +47,5 @@ pnpm dev:desktop
 pnpm typecheck
 pnpm test
 pnpm package:win      # release/win-unpacked/OsuReplayStudio.exe
-pnpm package:setup    # release/OsuTurkiyeReplayStudio-Setup-1.1.0.exe (NSIS)
+pnpm package:setup    # release/OsuTurkiyeReplayStudio-Setup-1.2.0.exe (NSIS)
 ```

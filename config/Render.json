@@ -198,7 +198,7 @@
 			"YOffset": 0
 		},
 		"ScoreBoard": {
-			"Show": true,
+			"Show": false,
 			"Scale": 0.9,
 			"Opacity": 0.7,
 			"XOffset": 0,
