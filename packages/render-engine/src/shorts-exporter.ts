@@ -208,7 +208,8 @@ export async function exportShortsCut(
 
     const filterPath = path.join(tmpDir, "filtergraph.txt");
     await writeFile(filterPath, filterLines.join("\n"), "utf8");
-    baseArgs.push("-filter_complex_script", filterPath);
+    // "-/option file" reads the value from a file; newer FFmpeg removed -filter_complex_script.
+    baseArgs.push("-/filter_complex", filterPath);
 
     const tailArgs: string[] = ["-map", "[vout]"];
     if (probed.hasAudio) {
