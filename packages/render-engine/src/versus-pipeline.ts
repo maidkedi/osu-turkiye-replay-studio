@@ -2,6 +2,8 @@ import { EventEmitter } from "node:events";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
+  VERSUS_SHARED_SETTINGS,
+  VERSUS_CONFIG_FILES,
   AppSettingsSchema,
   RenderJobProgressSchema,
   RenderManifestSchema,
@@ -26,6 +28,11 @@ import {
 import { resolveSkinSelection } from "./osk-manager.js";
 import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
+import {
+  scoreboardWarningFromLog,
+  syncDanserCredentials,
+  type DanserLoginProvider
+} from "./danser-credentials.js";
 import { probeNvencSupport } from "./process-utils.js";
 import { runDanserPass1 } from "./danser-runner.js";
 import {
@@ -62,12 +69,23 @@ function deepMergeOverrides(
 import { computeOverlayTiming, probeVideoInfo } from "./timing.js";
 import { runFfmpegVersusPass } from "./ffmpeg-versus-compositor.js";
 
+export function pickSharedSettings(config: Record<string, unknown>): Record<string, Record<string, unknown>> {
+  const shared: Record<string, Record<string, unknown>> = {};
+  for (const [section, key] of VERSUS_SHARED_SETTINGS) {
+    const value = (config[section] as Record<string, unknown> | undefined)?.[key];
+    if (value !== undefined) (shared[section] ??= {})[key] = value;
+  }
+  return shared;
+}
+
 export interface ExecuteVersusRenderJobOptions {
   request: VersusRenderJobRequest;
   settings: AppSettings;
   assetsRoot: string;
   signal?: AbortSignal;
   emitter?: EventEmitter;
+  /** The user's osu! login, asked for only when a country leaderboard is rendered. */
+  getDanserLogin?: DanserLoginProvider;
   leftRawVideoOverridePath?: string;
   rightRawVideoOverridePath?: string;
   contextOverride?: VersusRenderContext;
@@ -198,10 +216,17 @@ export async function executeVersusRenderJob(
 
   // ── Stage 2: unpacking_skin (10..15%) ─────────────────────────────────
   emitStage("unpacking_skin", 0, 10, "Skinler hazırlanıyor…");
-  const fallbackSkin = await readFallbackSkin(settings.renderConfigPath);
+  const configFiles = VERSUS_CONFIG_FILES[req.layout ?? "landscape_16_9"];
+  const configDir = path.dirname(settings.renderConfigPath);
+  const leftConfigPath = path.join(configDir, configFiles.left);
+  const rightConfigPath = path.join(configDir, configFiles.right);
+  const [leftDefaultSkin, rightDefaultSkin] = await Promise.all([
+    readFallbackSkin(leftConfigPath),
+    readFallbackSkin(rightConfigPath)
+  ]);
   const [leftSkin, rightSkin] = await Promise.all([
-    resolveSkinSelection(req.leftSkinPath, settings.osuSkinsDir, fallbackSkin),
-    resolveSkinSelection(req.rightSkinPath, settings.osuSkinsDir, fallbackSkin)
+    resolveSkinSelection(req.leftSkinPath, settings.osuSkinsDir, leftDefaultSkin),
+    resolveSkinSelection(req.rightSkinPath, settings.osuSkinsDir, rightDefaultSkin)
   ]);
 
   const safeJobId = req.jobId.replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -231,79 +256,54 @@ export async function executeVersusRenderJob(
           ? false
           : await probeNvencSupport(settings.ffmpegBinPath);
 
-    // Shorts default HUD placement: clean mini-viewports with PPCounter + HitCounter inside Layer1020 (P1 bottom-center) and Layer1019 (P2 top-center)
-    const shortsLeftDefaults = isShorts
-      ? {
-          Gameplay: {
-            Score: { Show: false },
-            Accuracy: { Show: false },
-            StrainGraph: { Show: false },
-            HitErrorMeter: { Show: false },
-            ScoreBoard: { Show: false },
-            PPCounter: { Show: true, XPosition: 400, YPosition: 724, Scale: 0.72, Align: "Right" },
-            HitCounter: { Show: true, XPosition: 422, YPosition: 727, Scale: 0.62, Spacing: 40, Align: "Left", Show300: false, ShowSliderBreaks: true }
-          }
-        }
-      : undefined;
-    const shortsRightDefaults = isShorts
-      ? {
-          Gameplay: {
-            Score: { Show: false },
-            Accuracy: { Show: false },
-            StrainGraph: { Show: false },
-            HitErrorMeter: { Show: false },
-            ScoreBoard: { Show: false },
-            PPCounter: { Show: true, XPosition: 600, YPosition: 50, Scale: 0.72, Align: "Right" },
-            HitCounter: { Show: true, XPosition: 622, YPosition: 53, Scale: 0.62, Spacing: 40, Align: "Left", Show300: false, ShowSliderBreaks: true }
-          }
-        }
-      : undefined;
-
-    [leftPatched, rightPatched] = await Promise.all([
-      createPatchedDanserConfig({
-        jobId: `${safeJobId}_left`,
-        baseRenderConfigPath: settings.renderConfigPath,
-        danserDir: path.dirname(settings.danserBinPath),
-        osuSongsDir: stagedSongs.songsDir,
-        osuSkinsDir: settings.osuSkinsDir,
-        osuReplaysDir: settings.osuReplaysDir,
-        skinName: leftSkin.skinName,
-        tempOutputDir,
-        platformProfile: req.platformProfile,
-        nvencAvailable,
-        resolutionOverride: {
-          width: slots.left.width,
-          height: slots.left.height,
-          fps: req.resolution.fps
-        },
-        danserOverrides: deepMergeOverrides(
-          deepMergeOverrides(shortsLeftDefaults, req.danserOverrides),
-          req.leftDanserOverrides
-        )
-      }),
-      createPatchedDanserConfig({
-        jobId: `${safeJobId}_right`,
-        baseRenderConfigPath: settings.renderConfigPath,
-        danserDir: path.dirname(settings.danserBinPath),
-        osuSongsDir: stagedSongs.songsDir,
-        osuSkinsDir: settings.osuSkinsDir,
-        osuReplaysDir: settings.osuReplaysDir,
-        skinName: rightSkin.skinName,
-        tempOutputDir,
-        platformProfile: req.platformProfile,
-        nvencAvailable,
-        resolutionOverride: {
-          width: slots.right.width,
-          height: slots.right.height,
-          fps: req.resolution.fps
-        },
-        danserOverrides: deepMergeOverrides(
-          deepMergeOverrides(shortsRightDefaults, req.danserOverrides),
-          req.rightDanserOverrides
-        ),
-        ...(req.audioMode === "stereo_hitsounds" ? { audioOverride: { musicVolume: 0 } } : {})
-      })
-    ]);
+    leftPatched = await createPatchedDanserConfig({
+      jobId: `${safeJobId}_left`,
+      baseRenderConfigPath: leftConfigPath,
+      danserDir: path.dirname(settings.danserBinPath),
+      osuSongsDir: stagedSongs.songsDir,
+      osuSkinsDir: settings.osuSkinsDir,
+      osuReplaysDir: settings.osuReplaysDir,
+      skinName: leftSkin.skinName,
+      tempOutputDir,
+      platformProfile: req.platformProfile,
+      nvencAvailable,
+      resolutionOverride: {
+        width: slots.left.width,
+        height: slots.left.height,
+        fps: req.resolution.fps
+      },
+      danserOverrides: deepMergeOverrides(req.danserOverrides, req.leftDanserOverrides)
+    });
+    const sharedWithLeft = pickSharedSettings(leftPatched.rawConfig);
+    rightPatched = await createPatchedDanserConfig({
+      jobId: `${safeJobId}_right`,
+      baseRenderConfigPath: rightConfigPath,
+      danserDir: path.dirname(settings.danserBinPath),
+      osuSongsDir: stagedSongs.songsDir,
+      osuSkinsDir: settings.osuSkinsDir,
+      osuReplaysDir: settings.osuReplaysDir,
+      skinName: rightSkin.skinName,
+      tempOutputDir,
+      platformProfile: req.platformProfile,
+      nvencAvailable,
+      resolutionOverride: {
+        width: slots.right.width,
+        height: slots.right.height,
+        fps: req.resolution.fps
+      },
+      danserOverrides: deepMergeOverrides(
+        deepMergeOverrides(req.danserOverrides, req.rightDanserOverrides),
+        sharedWithLeft
+      ),
+      ...(req.audioMode === "stereo_hitsounds" ? { audioOverride: { musicVolume: 0 } } : {})
+    });
+    const scoreboard = await syncDanserCredentials({
+      danserDir: path.dirname(settings.danserBinPath),
+      osuApi: settings.osuApi,
+      getLogin: options.getDanserLogin,
+      configs: [leftPatched.rawConfig, rightPatched.rawConfig]
+    });
+    if (scoreboard.warning) options.emitter?.emit("job-warning", scoreboard.warning);
 
     emitStage("unpacking_skin", 100, 15, "Skin ve Danser profilleri hazır.");
     // ── Stage 3: danser_pass1 / python mode renderer (15..65%: Left 15..40%, Right 40..65%) ──
@@ -363,6 +363,8 @@ export async function executeVersusRenderJob(
         emitStage("danser_pass1", p * 0.5, 15 + p * 0.25, `Sol oyuncu kayıt: ${p.toFixed(1)}%`);
       });
       leftEmitter.on("log", (payload: { line: string }) => {
+        const warning = scoreboardWarningFromLog(payload.line);
+        if (warning) options.emitter?.emit("job-warning", warning);
         const now = Date.now();
         if (now - lastLeftLogMs < 1500) return;
         if (/(?:Database|Importing|Loading|Initializing|Starting encoding|Audio|Skin)/i.test(payload.line)) {
@@ -437,6 +439,8 @@ export async function executeVersusRenderJob(
         emitStage("danser_pass1", 50 + p * 0.5, 40 + p * 0.25, `Sağ oyuncu kayıt: ${p.toFixed(1)}%`);
       });
       rightEmitter.on("log", (payload: { line: string }) => {
+        const warning = scoreboardWarningFromLog(payload.line);
+        if (warning) options.emitter?.emit("job-warning", warning);
         const now = Date.now();
         if (now - lastRightLogMs < 1500) return;
         if (/(?:Database|Importing|Loading|Initializing|Starting encoding|Audio|Skin)/i.test(payload.line)) {

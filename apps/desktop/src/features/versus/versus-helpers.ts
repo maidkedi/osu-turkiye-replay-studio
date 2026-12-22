@@ -1,10 +1,13 @@
 import type {
   PlaystyleInput,
   RenderContext,
+  VersusAudioMode,
   VersusBackgroundPreset,
   VersusBeatmapStats,
+  VersusLayout,
   VersusRenderContext,
   VersusResolution,
+  VersusSide,
   VersusStatsSource
 } from "@osu-render/contracts";
 
@@ -27,11 +30,25 @@ export const BACKGROUND_PRESET_OPTIONS: Array<{
   { id: "custom", label: "Özel Görsel" }
 ];
 
+/** Vertical 1v1 stacks the players: left (P1) is on top, right (P2) at the bottom. */
+export function versusSideLabel(layout: VersusLayout, side: VersusSide): string {
+  const vertical = layout === "shorts_9_16";
+  if (side === "left") return vertical ? "Üst oyuncu (P1)" : "Sol oyuncu (P1)";
+  return vertical ? "Alt oyuncu (P2)" : "Sağ oyuncu (P2)";
+}
+
+export function audioModeLabel(option: { id: VersusAudioMode; label: string }, layout: VersusLayout): string {
+  if (layout !== "shorts_9_16") return option.label;
+  return option.id === "left" ? "Üst Oyuncu Sesi" : option.id === "right" ? "Alt Oyuncu Sesi" : option.label;
+}
+
 export const AUDIO_MODE_OPTIONS = [
   { id: "left" as const, label: "Sol Oyuncu Sesi" },
   { id: "right" as const, label: "Sağ Oyuncu Sesi" },
-  { id: "stereo_hitsounds" as const, label: "Müzik Ortak + Stereo Hitsound" }
+  { id: "stereo_hitsounds" as const, label: "Müzik Ortak + Stereo Hitsound (EZ Modu Hariç)" }
 ];
+
+export const DEFAULT_VERSUS_AUDIO_MODE = "stereo_hitsounds" as const;
 
 export const RESOLUTION_OPTIONS: Array<{ label: string; value: VersusResolution }> = [
   { label: "1080p 60fps", value: { width: 1920, height: 1080, fps: 60 } },

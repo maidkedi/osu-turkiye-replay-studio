@@ -67,6 +67,7 @@ import {
 import { importAvatarImage } from "./avatar-import.js";
 import { extractOszForReplay } from "./osz-extract.js";
 import { RenderJobQueue } from "./job-queue.js";
+import { OsuLogin, osuLoginPath } from "./osu-login.js";
 import {
   buildLiveBootstrapStatus,
   fileExists,
@@ -209,7 +210,14 @@ export function isAllowedMediaFile(filePath: string): boolean {
 export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } {
   const templatesDir = path.join(roots.assetsRoot, "templates");
 
+  const osuLogin = new OsuLogin({
+    filePath: osuLoginPath(roots.settingsPath),
+    getApi: async () => (await loadSettings(roots)).osuApi,
+    openUrl: (url) => shell.openExternal(url)
+  });
+
   const queue = new RenderJobQueue({
+    getDanserLogin: osuLogin.getDanserLogin,
     assetsRoot: roots.assetsRoot,
     getSettings: () => loadSettings(roots),
     onUpdate: (job: JobRecord) => broadcast("jobs:update", job),
@@ -438,6 +446,11 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
       return { player, warnings };
     }
   );
+
+  ipcMain.handle("osu:loginStatus", async () => osuLogin.status());
+  ipcMain.handle("osu:login", async () => osuLogin.login());
+  ipcMain.handle("osu:cancelLogin", async () => osuLogin.cancel());
+  ipcMain.handle("osu:logout", async () => osuLogin.logout());
 
   ipcMain.handle("osu:listSkins", async (): Promise<string[]> => {
     const settings = await loadSettings(roots);
@@ -1159,16 +1172,6 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
     async (_event, settingsInput: AppSettings): Promise<AppSettings> =>
       saveSettings(roots, settingsInput)
   );
-
-  ipcMain.handle("danser:getBaseConfig", async (): Promise<Record<string, unknown>> => {
-    const settings = await loadSettings(roots);
-    const raw = await readFile(settings.renderConfigPath, "utf8");
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return {};
-    }
-    return parsed as Record<string, unknown>;
-  });
 
   // ── 8. dialog:* ─────────────────────────────────────────────────────────
   ipcMain.handle(

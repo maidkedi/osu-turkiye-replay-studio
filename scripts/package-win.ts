@@ -436,8 +436,9 @@ exports.default = async function afterPack(context) {
         filter: ["**/*"]
       },
       {
-        from: path.join(repoRoot, "config", "Render.json"),
-        to: "runtime/config/Render.json"
+        from: path.join(repoRoot, "config"),
+        to: "runtime/config",
+        filter: ["*.json"]
       },
       {
         from: path.join(repoRoot, "packages", "osu-data", "vendor", "rosu-pp-202607", "rosu_pp_202607.wasm"),

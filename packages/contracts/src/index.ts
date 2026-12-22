@@ -344,7 +344,15 @@ export type Template = z.infer<typeof TemplateSchema>;
 export const DanserProfilesSchema = z
   .object({
     solo: DanserOverridesSchema.default({}),
-    versus: DanserOverridesSchema.default({})
+    versus: DanserOverridesSchema.default({}),
+    /**
+     * 1v1 has one profile per player and layout. `versus` is the horizontal left player (and, in
+     * settings from 1.1.0 and older, all of them); the rest follow it until they are saved.
+     * In vertical 1v1 the left player is on top and the right player at the bottom.
+     */
+    versusRight: DanserOverridesSchema.optional(),
+    versusVertical: DanserOverridesSchema.optional(),
+    versusVerticalRight: DanserOverridesSchema.optional()
   })
   .default({ solo: {}, versus: {} });
 export type DanserProfiles = z.infer<typeof DanserProfilesSchema>;
@@ -639,6 +647,52 @@ export type VersusRenderContext = z.infer<typeof VersusRenderContextSchema>;
 
 export const VersusLayoutSchema = z.enum(["landscape_16_9", "shorts_9_16"]);
 export type VersusLayout = z.infer<typeof VersusLayoutSchema>;
+
+export type VersusSide = "left" | "right";
+
+export function resolveVersusProfile(
+  profiles: DanserProfiles | undefined,
+  layout: VersusLayout | undefined,
+  side: VersusSide
+): Record<string, unknown> {
+  const horizontal = (side === "right" ? profiles?.versusRight : undefined) ?? profiles?.versus ?? {};
+  if (layout !== "shorts_9_16") return horizontal;
+  return (side === "right" ? profiles?.versusVerticalRight : undefined) ?? profiles?.versusVertical ?? horizontal;
+}
+
+/** Saves one player's profile and pins the other one, so that it doesn't change along with it. */
+export function withVersusProfile(
+  profiles: DanserProfiles | undefined,
+  layout: VersusLayout | undefined,
+  side: VersusSide,
+  next: Record<string, unknown>
+): DanserProfiles {
+  const left = side === "left" ? next : resolveVersusProfile(profiles, layout, "left");
+  const right = side === "right" ? next : resolveVersusProfile(profiles, layout, "right");
+  const base: DanserProfiles = { solo: {}, versus: {}, ...profiles };
+  return layout === "shorts_9_16"
+    ? { ...base, versusVertical: left, versusVerticalRight: right }
+    : { ...base, versus: left, versusRight: right };
+}
+
+/** Both recordings play side by side from zero, so these always come from the left (top) player. */
+export const VERSUS_SHARED_SETTINGS = [
+  ["Playfield", "LeadInTime"],
+  ["Playfield", "LeadInHold"],
+  ["Playfield", "FadeOutTime"],
+  ["Playfield", "SeizureWarning"],
+  ["Gameplay", "ShowResultsScreen"],
+  ["Gameplay", "ResultsScreenTime"]
+] as const;
+
+/**
+ * Default danser settings of each 1v1 player, next to config/Render.json (the solo default).
+ * In vertical 1v1 "sol" is the top player and "sag" the bottom one.
+ */
+export const VERSUS_CONFIG_FILES: Record<VersusLayout, Record<VersusSide, string>> = {
+  landscape_16_9: { left: "render 1v1 sol.json", right: "render 1v1 sag.json" },
+  shorts_9_16: { left: "render 1v1 sol - shorts.json", right: "render 1v1 sag - shorts.json" }
+};
 
 export const VersusRenderJobRequestSchema = z.object({
   jobId: z.string().min(1),

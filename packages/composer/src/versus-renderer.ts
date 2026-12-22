@@ -565,14 +565,15 @@ export async function composeVersusOverlay(
     rightEdge = drawVisX + 10.39;
   }
 
-  // 8. Typography — strictly symmetric Metropolis SemiBold (upright pills) + BoldItalic (dates)
+  // 8. Typography — Metropolis SemiBold (pills) + Bold (dates), all upright
   const leftPlayer = versusContext.left.context.player;
   const rightPlayer = versusContext.right.context.player;
 
-  // Left username (center=430.5, safe width=164 between mode icon & global rank pill)
+  // Usernames are centred in the free space between the mode icon & global rank pill. All pills lean
+  // the same way, so the left and right centres are not exact mirrors of each other.
   drawAutoText(ctx, leftPlayer.username, {
-    x: 430.5 * s,
-    y: 66 * s,
+    x: 439.5 * s,
+    y: 70 * s,
     maxWidth: 164 * s,
     fontSize: 27 * s,
     minFontSize: 13 * s,
@@ -614,7 +615,7 @@ export async function composeVersusOverlay(
     });
   }
 
-  // Left replay date pill (center=811.68, mirror of 1108.32) — Metropolis Italic
+  // Left replay date pill (center=811.68, mirror of 1108.32)
   if (versusContext.left.replayDateText.trim()) {
     drawAutoText(ctx, versusContext.left.replayDateText.trim(), {
       x: 811.68 * s,
@@ -622,18 +623,17 @@ export async function composeVersusOverlay(
       maxWidth: 116 * s,
       fontSize: 16.5 * s,
       minFontSize: 11 * s,
-      fontFamily: BOLD_ITALIC_FONT,
+      fontFamily: BOLD_FONT,
       weight: 700,
-      italic: true,
       color: "#23292e",
       align: "center"
     });
   }
 
-  // Right username (exact mirror: 1920 - 430.5 = 1489.5)
+  // Right username (centred like the left one)
   drawAutoText(ctx, rightPlayer.username, {
-    x: 1489.5 * s,
-    y: 66 * s,
+    x: 1486.5 * s,
+    y: 70 * s,
     maxWidth: 164 * s,
     fontSize: 27 * s,
     minFontSize: 13 * s,
@@ -675,7 +675,7 @@ export async function composeVersusOverlay(
     });
   }
 
-  // Right replay date pill (exact mirror: 1920 - 811.68 = 1108.32) — Metropolis Italic
+  // Right replay date pill (exact mirror: 1920 - 811.68 = 1108.32)
   if (versusContext.right.replayDateText.trim()) {
     drawAutoText(ctx, versusContext.right.replayDateText.trim(), {
       x: 1108.32 * s,
@@ -683,9 +683,8 @@ export async function composeVersusOverlay(
       maxWidth: 116 * s,
       fontSize: 16.5 * s,
       minFontSize: 11 * s,
-      fontFamily: BOLD_ITALIC_FONT,
+      fontFamily: BOLD_FONT,
       weight: 700,
-      italic: true,
       color: "#23292e",
       align: "center"
     });
@@ -707,7 +706,7 @@ export async function composeVersusOverlay(
   });
 
   drawAutoText(ctx, versusContext.beatmapStats.starRating.toFixed(2), {
-    x: 162 * s,
+    x: 158.5 * s,
     y: 962.5 * s,
     maxWidth: 66 * s,
     fontSize: 20.5 * s,

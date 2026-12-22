@@ -1,0 +1,721 @@
+{
+	"General": {
+		"OsuSongsDir": "D:\\osu!\\Songs",
+		"OsuSkinsDir": "D:\\osu!\\Skins",
+		"OsuReplaysDir": "D:\\osu!\\Replays",
+		"DiscordPresenceOn": true,
+		"UnpackOszFiles": true,
+		"VerboseImportLogs": false
+	},
+	"Graphics": {
+		"Width": 1280,
+		"Height": 960,
+		"WindowWidth": 1280,
+		"WindowHeight": 960,
+		"Fullscreen": false,
+		"VSync": false,
+		"FPSCap": 0,
+		"MSAA": 0,
+		"ShowFPS": false,
+		"Experimental": {
+			"UsePersistentBuffers": false
+		}
+	},
+	"Audio": {
+		"GeneralVolume": 0.25,
+		"MusicVolume": 0.8,
+		"SampleVolume": 0.55,
+		"Offset": 0,
+		"OnlineOffset": false,
+		"HitsoundPositionMultiplier": 1,
+		"IgnoreBeatmapSamples": false,
+		"IgnoreBeatmapSampleVolume": true,
+		"PlayNightcoreSamples": false,
+		"BeatScale": 1.2,
+		"BeatUseTimingPoints": false,
+		"Linux/Unix": {
+			"BassPlaybackBufferLength": 100,
+			"BassDeviceBufferLength": 10,
+			"BassUpdatePeriod": 5,
+			"BassDeviceUpdatePeriod": 10
+		}
+	},
+	"Input": {
+		"LeftKey": "Z",
+		"RightKey": "X",
+		"RestartKey": "`",
+		"SmokeKey": "C",
+		"ScreenshotKey": "F2",
+		"MouseButtonsDisabled": true,
+		"MouseHighPrecision": false,
+		"MouseSensitivity": 1
+	},
+	"Gameplay": {
+		"HitErrorMeter": {
+			"Show": false,
+			"Scale": 0.75,
+			"Opacity": 1,
+			"XOffset": 0,
+			"YOffset": 0,
+			"PointFadeOutTime": 10,
+			"ShowPositionalMisses": true,
+			"PositionalMissScale": 1.5,
+			"ShowUnstableRate": true,
+			"UnstableRateDecimals": 0,
+			"UnstableRateScale": 1,
+			"StaticUnstableRate": false,
+			"ScaleWithSpeed": false
+		},
+		"AimErrorMeter": {
+			"Show": false,
+			"Scale": 1,
+			"Opacity": 1,
+			"XPosition": 1350,
+			"YPosition": 650,
+			"PointFadeOutTime": 10,
+			"DotScale": 1,
+			"Align": "Right",
+			"ShowUnstableRate": false,
+			"UnstableRateScale": 1,
+			"UnstableRateDecimals": 0,
+			"StaticUnstableRate": false,
+			"CapPositionalMisses": true,
+			"AngleNormalized": false,
+			"UseFallbackSkin": false
+		},
+		"Score": {
+			"Show": false,
+			"Scale": 0.75,
+			"Opacity": 1,
+			"XOffset": 0,
+			"YOffset": 0,
+			"ProgressBar": "Pie",
+			"ShowGradeAlways": false,
+			"StaticScore": false,
+			"StaticAccuracy": false
+		},
+		"HpBar": {
+			"Show": false,
+			"Scale": 0.75,
+			"Opacity": 1,
+			"XOffset": 0,
+			"YOffset": 0
+		},
+		"ComboCounter": {
+			"Show": true,
+			"Scale": 0.75,
+			"Opacity": 1,
+			"XOffset": 0,
+			"YOffset": 5,
+			"Static": true
+		},
+		"PPCounter": {
+			"Show": true,
+			"Scale": 0.65,
+			"Opacity": 1,
+			"XPosition": 355,
+			"YPosition": 722,
+			"Color": {
+				"Hue": 0,
+				"Saturation": 0,
+				"Value": 1
+			},
+			"Decimals": 0,
+			"Align": "Right",
+			"ShowInResults": true,
+			"ShowPPComponents": false,
+			"Static": false
+		},
+		"HitCounter": {
+			"Show": true,
+			"Scale": 0.95,
+			"Opacity": 1,
+			"XPosition": 530,
+			"YPosition": 722,
+			"Color300": {
+				"Hue": 0,
+				"Saturation": 0,
+				"Value": 1
+			},
+			"Color100": {
+				"Hue": 103.7722396850586,
+				"Saturation": 1,
+				"Value": 1
+			},
+			"Color50": {
+				"Hue": 38.43416213989258,
+				"Saturation": 1,
+				"Value": 1
+			},
+			"ColorMiss": {
+				"Hue": 0,
+				"Saturation": 1,
+				"Value": 1
+			},
+			"ColorSB": {
+				"Hue": 0,
+				"Saturation": 0,
+				"Value": 1
+			},
+			"Spacing": 48,
+			"FontScale": 1.2,
+			"Align": "Right",
+			"ValueAlign": "Right",
+			"Vertical": false,
+			"Show300": false,
+			"ShowSliderBreaks": true
+		},
+		"StrainGraph": {
+			"Show": false,
+			"Opacity": 0.53,
+			"XPosition": 890,
+			"YPosition": 260,
+			"Align": "BottomLeft",
+			"Width": 130,
+			"Height": 60,
+			"BgColor": {
+				"Hue": 0,
+				"Saturation": 0,
+				"Value": 0.20000000298023224
+			},
+			"FgColor": {
+				"Hue": 0,
+				"Saturation": 0,
+				"Value": 1
+			},
+			"Outline": {
+				"Show": false,
+				"Width": 2,
+				"InnerDarkness": 0.5,
+				"InnerOpacity": 0.5
+			}
+		},
+		"KeyOverlay": {
+			"Show": true,
+			"Scale": 1.01,
+			"Opacity": 1,
+			"XOffset": 0,
+			"YOffset": 0
+		},
+		"ScoreBoard": {
+			"Show": false,
+			"Scale": 0.9,
+			"Opacity": 0.75,
+			"XOffset": 0,
+			"YOffset": 0,
+			"Mode": "Normal",
+			"ModsOnly": true,
+			"AlignRight": false,
+			"HideOthers": false,
+			"ShowAvatars": false,
+			"ExplosionScale": 1
+		},
+		"Mods": {
+			"Show": true,
+			"Scale": 0.65,
+			"Opacity": 0.25,
+			"XOffset": 0,
+			"YOffset": -30,
+			"HideInReplays": false,
+			"FoldInReplays": false,
+			"ShowLazerMod": true,
+			"AdditionalSpacing": 0
+		},
+		"Boundaries": {
+			"Enabled": true,
+			"BorderThickness": 1.3,
+			"BorderFill": 0,
+			"BorderColor": {
+				"Hue": 0,
+				"Saturation": 0,
+				"Value": 1
+			},
+			"BorderOpacity": 0,
+			"BackgroundColor": {
+				"Hue": 0,
+				"Saturation": 1,
+				"Value": 0
+			},
+			"BackgroundOpacity": 0
+		},
+		"Underlay": {
+			"Path": "",
+			"AboveHpBar": false
+		},
+		"Statistics": [],
+		"SBFont": "",
+		"HUDFont": "",
+		"ShowResultsScreen": true,
+		"ResultsScreenTime": 5,
+		"ResultsUseLocalTimeZone": false,
+		"ShowWarningArrows": true,
+		"ShowHitLighting": false,
+		"FlashlightDim": 1,
+		"PlayUsername": "Guest",
+		"IgnoreFailsInReplays": false,
+		"PPVersion": "latest",
+		"LazerClassicScore": false,
+		"AlwaysSkipIntro": false
+	},
+	"Skin": {
+		"CurrentSkin": "Prawilosc vJP without followpoints",
+		"FallbackSkin": "Prawilosc vJP without followpoints",
+		"UseColorsFromSkin": true,
+		"UseBeatmapColors": false,
+		"Cursor": {
+			"UseSkinCursor": true,
+			"Scale": 2,
+			"TrailScale": 0.7,
+			"ForceLongTrail": false,
+			"LongTrailLength": 2048,
+			"LongTrailDensity": 1
+		}
+	},
+	"Cursor": {
+		"TrailStyle": 1,
+		"Style23Speed": 0.18,
+		"Style4Shift": 0.5,
+		"Colors": {
+			"EnableRainbow": false,
+			"RainbowSpeed": 8,
+			"BaseColor": {
+				"Hue": 0,
+				"Saturation": 1,
+				"Value": 1
+			},
+			"EnableCustomHueOffset": false,
+			"HueOffset": 0,
+			"FlashToTheBeat": false,
+			"FlashAmplitude": 0
+		},
+		"EnableCustomTagColorOffset": true,
+		"TagColorOffset": -36,
+		"EnableTrailGlow": true,
+		"EnableCustomTrailGlowOffset": true,
+		"TrailGlowOffset": -36,
+		"ScaleToCS": false,
+		"CursorSize": 12,
+		"CursorExpand": false,
+		"ScaleToTheBeat": false,
+		"ShowCursorsOnBreaks": true,
+		"BounceOnEdges": false,
+		"TrailScale": 1,
+		"TrailEndScale": 0.4,
+		"TrailDensity": 1,
+		"TrailMaxLength": 2000,
+		"TrailRemoveSpeed": 1,
+		"GlowEndScale": 0.4,
+		"SmokeRemoveSpeed": 1,
+		"InnerLengthMult": 0.9,
+		"AdditiveBlending": true,
+		"CursorRipples": false,
+		"SmokeEnabled": true
+	},
+	"Objects": {
+		"DrawApproachCircles": true,
+		"DrawComboNumbers": true,
+		"DrawFollowPoints": true,
+		"HitAnimations": true,
+		"LoadSpinners": true,
+		"ScaleToTheBeat": false,
+		"StackEnabled": true,
+		"Sliders": {
+			"ForceSliderBallTexture": true,
+			"DrawEndCircles": true,
+			"DrawReverseArrows": true,
+			"DrawSliderFollowCircle": true,
+			"DrawScorePoints": true,
+			"SliderMerge": false,
+			"BorderWidth": 1,
+			"Distortions": {
+				"Enabled": true,
+				"ViewportSize": 0,
+				"UseCustomResolution": false,
+				"CustomResolutionX": 1920,
+				"CustomResolutionY": 1080
+			},
+			"Snaking": {
+				"In": true,
+				"Out": false,
+				"OutFadeInstant": true,
+				"DurationMultiplier": 0,
+				"FadeMultiplier": 0
+			}
+		},
+		"Colors": {
+			"MandalaTexturesTrigger": 5,
+			"MandalaTexturesAlpha": 0.3,
+			"Color": {
+				"EnableRainbow": true,
+				"RainbowSpeed": 8,
+				"BaseColor": {
+					"Hue": 0,
+					"Saturation": 1,
+					"Value": 1
+				},
+				"EnableCustomHueOffset": false,
+				"HueOffset": 0,
+				"FlashToTheBeat": false,
+				"FlashAmplitude": 100
+			},
+			"UseComboColors": false,
+			"ComboColors": [
+				{
+					"Hue": 0,
+					"Saturation": 1,
+					"Value": 1
+				}
+			],
+			"UseSkinComboColors": false,
+			"UseBeatmapComboColors": false,
+			"Sliders": {
+				"WhiteScorePoints": true,
+				"ScorePointColorOffset": 0,
+				"SliderBallTint": false,
+				"Border": {
+					"UseHitCircleColor": false,
+					"Color": {
+						"EnableRainbow": false,
+						"RainbowSpeed": 8,
+						"BaseColor": {
+							"Hue": 0,
+							"Saturation": 0,
+							"Value": 1
+						},
+						"EnableCustomHueOffset": false,
+						"HueOffset": 0,
+						"FlashToTheBeat": false,
+						"FlashAmplitude": 100
+					},
+					"EnableCustomGradientOffset": true,
+					"CustomGradientOffset": 0
+				},
+				"Body": {
+					"UseHitCircleColor": true,
+					"Color": {
+						"EnableRainbow": false,
+						"RainbowSpeed": 8,
+						"BaseColor": {
+							"Hue": 0,
+							"Saturation": 1,
+							"Value": 0
+						},
+						"EnableCustomHueOffset": false,
+						"HueOffset": 0,
+						"FlashToTheBeat": true,
+						"FlashAmplitude": 100
+					},
+					"InnerOffset": -0.5,
+					"OuterOffset": -0.05,
+					"InnerAlpha": 0.8,
+					"OuterAlpha": 0.8
+				}
+			}
+		}
+	},
+	"Playfield": {
+		"DrawObjects": true,
+		"DrawCursors": true,
+		"Scale": 1,
+		"OsuShift": true,
+		"ShiftX": 0,
+		"ShiftY": 0,
+		"ScaleStoryboardWithPlayfield": false,
+		"MoveStoryboardWithPlayfield": false,
+		"LeadInTime": 5,
+		"LeadInHold": 2,
+		"FadeOutTime": 5,
+		"SeizureWarning": {
+			"Enabled": false,
+			"Duration": 5
+		},
+		"Background": {
+			"LoadStoryboards": false,
+			"LoadVideos": false,
+			"FlashToTheBeat": false,
+			"Dim": {
+				"Intro": 0.82,
+				"Normal": 0.88,
+				"Breaks": 0.82
+			},
+			"Parallax": {
+				"Enabled": false,
+				"Amount": 0.1,
+				"Speed": 0.5
+			},
+			"Blur": {
+				"Enabled": false,
+				"Values": {
+					"Intro": 0,
+					"Normal": 0.6,
+					"Breaks": 0.3
+				}
+			},
+			"Triangles": {
+				"Enabled": false,
+				"Shadowed": true,
+				"DrawOverBlur": true,
+				"ParallaxMultiplier": 0.5,
+				"Density": 1,
+				"Scale": 1,
+				"Speed": 1
+			}
+		},
+		"Logo": {
+			"Enabled": false,
+			"DrawSpectrum": false,
+			"Dim": {
+				"Intro": 0,
+				"Normal": 1,
+				"Breaks": 1
+			}
+		},
+		"Bloom": {
+			"Enabled": false,
+			"BloomToTheBeat": true,
+			"BloomBeatAddition": 0.3,
+			"Threshold": 0,
+			"Blur": 0.6,
+			"Power": 0.7
+		}
+	},
+	"CursorDance": {
+		"Movers": [
+			{
+				"Mover": "spline",
+				"SliderDance": false,
+				"RandomSliderDance": false
+			}
+		],
+		"Spinners": [
+			{
+				"Mover": "circle",
+				"CenterOffsetX": 0,
+				"CenterOffsetY": 0,
+				"Radius": 100
+			}
+		],
+		"ComboTag": false,
+		"Battle": false,
+		"DoSpinnersTogether": true,
+		"TAGSliderDance": false,
+		"Resolve2BAfterTAG": false,
+		"MoverSettings": {
+			"Bezier": [
+				{
+					"Aggressiveness": 60,
+					"SliderAggressiveness": 3
+				}
+			],
+			"Flower": [
+				{
+					"AngleOffset": 90,
+					"DistanceMult": 0.666,
+					"StreamAngleOffset": 90,
+					"LongJump": -1,
+					"LongJumpMult": 0.7,
+					"LongJumpOnEqualPos": false
+				}
+			],
+			"HalfCircle": [
+				{
+					"RadiusMultiplier": 1,
+					"StreamTrigger": 130
+				}
+			],
+			"Spline": [
+				{
+					"RotationalForce": false,
+					"StreamHalfCircle": true,
+					"StreamWobble": true,
+					"WobbleScale": 0.67
+				}
+			],
+			"Momentum": [
+				{
+					"SkipStackAngles": false,
+					"StreamRestrict": true,
+					"DurationMult": 2,
+					"DurationTrigger": 500,
+					"StreamMult": 0.7,
+					"RestrictAngle": 90,
+					"RestrictArea": 40,
+					"RestrictInvert": true,
+					"DistanceMult": 0.6,
+					"DistanceMultOut": 0.45
+				}
+			],
+			"ExGon": [
+				{
+					"Delay": 50
+				}
+			],
+			"Linear": [
+				{
+					"WaitForPreempt": true,
+					"ReactionTime": 100,
+					"ChoppyLongObjects": false
+				}
+			],
+			"Pippi": [
+				{
+					"RotationSpeed": 1.6,
+					"RadiusMultiplier": 0.98,
+					"SpinnerRadius": 100
+				}
+			]
+		}
+	},
+	"Knockout": {
+		"Mode": 0,
+		"GraceEndTime": -10,
+		"BubbleMinimumCombo": 200,
+		"ExcludeMods": "",
+		"HideMods": "",
+		"MaxPlayers": 50,
+		"MinPlayers": 1,
+		"RevivePlayersAtEnd": false,
+		"LiveSort": true,
+		"SortBy": "Score",
+		"HideOverlayOnBreaks": false,
+		"MinCursorSize": 3,
+		"MaxCursorSize": 7,
+		"SmokeEnabled": false,
+		"AddDanser": false,
+		"DanserName": "danser"
+	},
+	"Recording": {
+		"FrameWidth": 1280,
+		"FrameHeight": 960,
+		"FPS": 60,
+		"EncodingFPSCap": 0,
+		"Encoder": "h264_nvenc",
+		"libx264": {
+			"RateControl": "crf",
+			"Bitrate": "10M",
+			"CRF": 14,
+			"Profile": "high",
+			"Preset": "faster",
+			"AdditionalOptions": ""
+		},
+		"libx265": {
+			"RateControl": "crf",
+			"Bitrate": "10M",
+			"CRF": 18,
+			"Profile": "main",
+			"Preset": "fast",
+			"AdditionalOptions": ""
+		},
+		"libsvtav1": {
+			"RateControl": "crf",
+			"Bitrate": "10M",
+			"CRF": 22,
+			"Profile": "main",
+			"Preset": "7",
+			"AdditionalOptions": ""
+		},
+		"h264_nvenc": {
+			"RateControl": "cq",
+			"Bitrate": "10M",
+			"CQ": 22,
+			"Profile": "high",
+			"Preset": "p7",
+			"AdditionalOptions": ""
+		},
+		"hevc_nvenc": {
+			"RateControl": "cq",
+			"Bitrate": "10M",
+			"CQ": 24,
+			"Preset": "p7",
+			"AdditionalOptions": ""
+		},
+		"av1_nvenc": {
+			"RateControl": "cbr",
+			"Bitrate": "5M",
+			"CQ": 0,
+			"Preset": "p7",
+			"AdditionalOptions": ""
+		},
+		"h264_qsv": {
+			"RateControl": "icq",
+			"Bitrate": "10M",
+			"Quality": 15,
+			"Profile": "high",
+			"Preset": "slow",
+			"AdditionalOptions": ""
+		},
+		"hevc_qsv": {
+			"RateControl": "icq",
+			"Bitrate": "10M",
+			"Quality": 20,
+			"Preset": "slow",
+			"AdditionalOptions": ""
+		},
+		"h264_amf": {
+			"RateControl": "cqp",
+			"Bitrate": "10M",
+			"CQ": 20,
+			"Profile": "high",
+			"Preset": "quality",
+			"AdditionalOptions": ""
+		},
+		"hevc_amf": {
+			"RateControl": "cqp",
+			"Bitrate": "10M",
+			"CQ": 22,
+			"Profile": "high",
+			"Preset": "quality",
+			"AdditionalOptions": ""
+		},
+		"av1_amf": {
+			"RateControl": "cqp",
+			"Bitrate": "10M",
+			"CQ": 24,
+			"Preset": "high_quality",
+			"AdditionalOptions": ""
+		},
+		"custom": {
+			"CustomOptions": ""
+		},
+		"PixelFormat": "yuv420p",
+		"Filters": "",
+		"AudioCodec": "aac",
+		"aac": {
+			"Bitrate": "192k",
+			"AdditionalOptions": ""
+		},
+		"libmp3lame": {
+			"RateControl": "abr",
+			"TargetBitrate": "192k",
+			"AdditionalOptions": ""
+		},
+		"libopus": {
+			"RateControl": "vbr",
+			"TargetBitrate": "192k",
+			"AdditionalOptions": ""
+		},
+		"flac": {
+			"CompressionLevel": 12,
+			"AdditionalOptions": ""
+		},
+		"customAudio": {
+			"CustomOptions": ""
+		},
+		"AudioFilters": "",
+		"OutputDir": "videos",
+		"Container": "mp4",
+		"ShowFFmpegLogs": true,
+		"MotionBlur": {
+			"Enabled": false,
+			"OversampleMultiplier": 16,
+			"BlendFrames": 24,
+			"BlendFunctionID": 27,
+			"GaussWeightsMult": 2.2
+		}
+	},
+	"Debug": {
+		"PerfGraph": {
+			"MaxRange": 1.2
+		}
+	}
+}

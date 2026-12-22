@@ -1,22 +1,22 @@
 import { RotateCcw } from "lucide-react";
 import type { JSX } from "react";
+import { getAtPath } from "./danser-helpers";
 
-export const DEFAULT_CURSOR_SCALE = 0.69;
 export const MIN_CURSOR_SCALE = 0.3;
 export const MAX_CURSOR_SCALE = 2.0;
 
-export function readCursorScale(profile: Record<string, unknown> | undefined): number {
-  const skin = profile?.Skin;
-  if (skin && typeof skin === "object") {
-    const cursor = (skin as Record<string, unknown>).Cursor;
-    if (cursor && typeof cursor === "object") {
-      const scale = (cursor as Record<string, unknown>).Scale;
-      if (typeof scale === "number" && Number.isFinite(scale) && scale > 0) {
-        return Math.min(MAX_CURSOR_SCALE, Math.max(MIN_CURSOR_SCALE, Number(scale.toFixed(2))));
-      }
+/** The profile's cursor size, or the one in `defaults` when the user has not changed it. */
+export function readCursorScale(
+  profile: Record<string, unknown> | undefined,
+  defaults: Record<string, unknown>
+): number {
+  for (const config of [profile, defaults]) {
+    const scale = getAtPath(config, ["Skin", "Cursor", "Scale"]);
+    if (typeof scale === "number" && Number.isFinite(scale) && scale > 0) {
+      return Math.min(MAX_CURSOR_SCALE, Math.max(MIN_CURSOR_SCALE, Number(scale.toFixed(2))));
     }
   }
-  return DEFAULT_CURSOR_SCALE;
+  return 1;
 }
 
 export function applyCursorScale(
@@ -42,6 +42,7 @@ export function applyCursorScale(
 export interface CursorSizeControlProps {
   label?: string;
   value: number;
+  defaultValue: number;
   disabled?: boolean;
   disabledReason?: string;
   compact?: boolean;
@@ -51,13 +52,14 @@ export interface CursorSizeControlProps {
 export function CursorSizeControl({
   label = "İmleç boyutu",
   value,
+  defaultValue,
   disabled = false,
   disabledReason,
   compact = false,
   onChange
 }: CursorSizeControlProps): JSX.Element {
   const clamped = Math.min(MAX_CURSOR_SCALE, Math.max(MIN_CURSOR_SCALE, value));
-  const isModified = Math.abs(clamped - DEFAULT_CURSOR_SCALE) >= 0.005;
+  const isModified = Math.abs(clamped - defaultValue) >= 0.005;
 
   return (
     <div className={compact ? "space-y-1.5" : "space-y-2"}>
@@ -70,8 +72,8 @@ export function CursorSizeControl({
           {isModified && !disabled && (
             <button
               type="button"
-              onClick={() => onChange(DEFAULT_CURSOR_SCALE)}
-              title={`Varsayılana dön (${DEFAULT_CURSOR_SCALE.toFixed(2)}×)`}
+              onClick={() => onChange(defaultValue)}
+              title={`Varsayılana dön (${defaultValue.toFixed(2)}×)`}
               className="inline-flex h-5 w-5 items-center justify-center rounded border border-[rgba(233,228,218,0.12)] bg-[#141619] text-[#A6A199] hover:text-[#E9E4DA]"
             >
               <RotateCcw className="h-3 w-3" strokeWidth={1.5} />

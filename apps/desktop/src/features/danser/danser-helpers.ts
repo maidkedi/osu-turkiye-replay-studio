@@ -76,7 +76,7 @@ export function deleteAtPath(root: JsonRecord, path: readonly string[]): JsonRec
   return next;
 }
 
-function valuesEqual(a: unknown, b: unknown): boolean {
+export function valuesEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== typeof b) return false;
   if (Array.isArray(a) && Array.isArray(b)) {
