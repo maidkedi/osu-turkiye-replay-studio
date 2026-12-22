@@ -30,7 +30,7 @@ const binFfmpegDir = path.join(repoRoot, "bin", "ffmpeg");
 const FALLBACK_DANSER_LINUX_URL =
   "https://github.com/Wieku/danser-go/releases/download/0.12.1/danser-0.12.1-linux.zip";
 const FFMPEG_LINUX_URL =
-  "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz";
+  "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz";
 
 function runCommand(
   cmd: string,
