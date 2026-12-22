@@ -187,7 +187,9 @@ async function ensureLinuxBinaries(refreshDeps: boolean): Promise<void> {
 
       const extractDir = path.join(tmpDir, "ffmpeg-extract");
       await mkdir(extractDir, { recursive: true });
-      runCommand("tar", ["-xJf", tarPath, "-C", extractDir]);
+      // Only the two binaries are needed. GNU tar matches patterns only when asked to; bsdtar always does.
+      const wildcards = process.platform === "linux" ? ["--wildcards"] : [];
+      runCommand("tar", ["-xJf", tarPath, "-C", extractDir, ...wildcards, "*/bin/ffmpeg", "*/bin/ffprobe"]);
 
       // Locate ffmpeg and ffprobe under <extracted>/bin/.
       const topEntries = await readdir(extractDir, { withFileTypes: true });
@@ -327,8 +329,7 @@ async function flattenPnpmNodeModules(nodeModulesDir: string): Promise<void> {
   }
 
   await rm(nodeModulesDir, { recursive: true, force: true });
-  await cp(flatDir, nodeModulesDir, { recursive: true, dereference: true });
-  await rm(flatDir, { recursive: true, force: true });
+  await rename(flatDir, nodeModulesDir);
 }
 
 async function assertZeroSymlinks(rootDir: string): Promise<void> {
@@ -533,7 +534,7 @@ exports.default = async function afterPack(context) {
     executableName: "OsuReplayStudio",
     electronVersion,
     npmRebuild: false,
-    compression: "maximum",
+    compression: "normal",
     afterPack: afterPackPath,
     directories: { output: releaseDir },
     asar: true,
@@ -559,7 +560,7 @@ exports.default = async function afterPack(context) {
       {
         from: path.join(repoRoot, "bin", "py-runtime"),
         to: "runtime/bin/py-runtime",
-        filter: ["**/*"]
+        filter: ["**/*", "!**/__pycache__/**"]
       },
       {
         from: path.join(repoRoot, "bin", "py-renderers"),
@@ -601,7 +602,11 @@ exports.default = async function afterPack(context) {
 
   console.log("[7/8] Running electron-builder (linux AppImage + tar.gz + dir)...");
   const electronBuilderBin = path.join(repoRoot, "node_modules", ".bin", "electron-builder");
-  runCommand(electronBuilderBin, ["--linux", "--x64", "--config", stageConfigPath], { cwd: stageDir });
+  runCommand(electronBuilderBin, ["--linux", "--x64", "--config", stageConfigPath], {
+    cwd: stageDir,
+    // `compression` does not reach tar.gz: electron-builder always uses the slowest gzip level (9) there.
+    env: { ELECTRON_BUILDER_COMPRESSION_LEVEL: "5", ...process.env }
+  });
 
   console.log("[8/8] Verifying Linux release artifacts...");
   const releaseEntries = await readdir(releaseDir);
