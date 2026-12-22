@@ -49,6 +49,8 @@ function isPathInside(targetPath: string, rootDir: string): boolean {
 
 function isAllowedWorkerPath(candidate: string, allowedRoots: readonly string[]): boolean {
   if (!candidate || candidate.includes("\0")) return false;
+  // Linux reads "C:/x" as a relative path, which would count as inside the root.
+  if (path.win32.isAbsolute(candidate) && !path.isAbsolute(candidate)) return false;
   return allowedRoots.some((root) => {
     const resolved = path.isAbsolute(candidate)
       ? path.resolve(candidate)
