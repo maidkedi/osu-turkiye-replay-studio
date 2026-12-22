@@ -30,6 +30,8 @@ import type {
   VersusResolution,
   VersusStatsSource
 } from "@osu-render/contracts";
+import { AvatarPicker } from "../avatar/AvatarPicker";
+import { withManualAvatar } from "../avatar/avatar-helpers";
 import { DropZoneCard } from "../dashboard/DropZoneCard";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
 import { countOverrideLeaves } from "../danser/danser-helpers";
@@ -61,6 +63,7 @@ interface PlayerSideState {
   skinFilePath: string | null;
   selectedSkinName: string;
   context: RenderContext | null;
+  manualAvatarPath: string | null;
   playstyle: PlaystyleInput[];
   replayDateText: string;
   resolving: boolean;
@@ -75,6 +78,7 @@ const INITIAL_SIDE: PlayerSideState = {
   skinFilePath: null,
   selectedSkinName: "",
   context: null,
+  manualAvatarPath: null,
   playstyle: ["keyboard", "mouse"],
   replayDateText: "",
   resolving: false,
@@ -181,6 +185,8 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
       setter((prev) => ({
         ...prev,
         replayPath,
+        // Another replay may belong to another player, so do not carry the picture over.
+        manualAvatarPath: prev.replayPath === replayPath ? prev.manualAvatarPath : null,
         resolving: true,
         resolveStage: ".osr ayrıştırılıyor...",
         resolveError: null
@@ -291,8 +297,8 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
   const versusContext = useMemo(() => {
     if (!left.context || !right.context) return null;
     return buildVersusRenderContext({
-      leftContext: left.context,
-      rightContext: right.context,
+      leftContext: withManualAvatar(left.context, left.manualAvatarPath),
+      rightContext: withManualAvatar(right.context, right.manualAvatarPath),
       leftReplayPath: left.replayPath ?? "",
       rightReplayPath: right.replayPath ?? "",
       leftSkinPath: left.skinFilePath ?? (left.selectedSkinName.trim() || null),
@@ -543,6 +549,13 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
 
         {state.context && (
           <div className="space-y-3 pt-1">
+            <AvatarPicker
+              autoAvatarPath={state.context.player.avatarPath}
+              manualAvatarPath={state.manualAvatarPath}
+              onChange={(avatarPath) =>
+                setter((prev) => ({ ...prev, manualAvatarPath: avatarPath }))
+              }
+            />
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <label className="space-y-1 text-[11px] text-[#A6A199]">
                 <span>Nick</span>

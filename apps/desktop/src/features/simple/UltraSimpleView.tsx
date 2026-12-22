@@ -22,6 +22,8 @@ import type {
   VersusBackgroundPreset
 } from "@osu-render/contracts";
 import type { JobRecord } from "../../shared/ipc";
+import { AvatarPicker } from "../avatar/AvatarPicker";
+import { withManualAvatar } from "../avatar/avatar-helpers";
 import { DropZoneCard } from "../dashboard/DropZoneCard";
 import { DEFAULT_TIMING } from "../dashboard/defaults";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
@@ -72,6 +74,8 @@ export function UltraSimpleView({
     initialSettings.ultraSimpleLastThumbnailBundlePath ?? null
   );
   const [replayPath, setReplayPath] = useState<string | null>(null);
+  const [manualAvatarPath, setManualAvatarPath] = useState<string | null>(null);
+  const [rightManualAvatarPath, setRightManualAvatarPath] = useState<string | null>(null);
   const [oszPath, setOszPath] = useState<string | null>(null);
   const [needsOsz, setNeedsOsz] = useState(false);
 
@@ -289,8 +293,8 @@ export function UltraSimpleView({
         setPercent(12);
         setErrorText([...new Set([...leftRes.warnings, ...rightRes.warnings])].join(" ") || null);
         const vsCtx = buildVersusRenderContext({
-          leftContext: leftRes.context,
-          rightContext: rightRes.context,
+          leftContext: withManualAvatar(leftRes.context, manualAvatarPath),
+          rightContext: withManualAvatar(rightRes.context, rightManualAvatarPath),
           leftReplayPath: replayPath,
           rightReplayPath,
           leftSkinPath: activeSkinPath,
@@ -395,7 +399,7 @@ export function UltraSimpleView({
         customMessage: "",
         profileOverride: null,
         ppRulesetMode: "auto",
-        contextOverride: resolved.context,
+        contextOverride: withManualAvatar(resolved.context, manualAvatarPath),
         hudTemplateId: hudImported.template.id,
         thumbnailTemplateId: thumbImported.template.id,
         timing: DEFAULT_TIMING,
@@ -415,8 +419,10 @@ export function UltraSimpleView({
     activeRightSkinPath,
     activeSkinPath,
     hudBundlePath,
+    manualAvatarPath,
     oszPath,
     replayPath,
+    rightManualAvatarPath,
     rightReplayPath,
     simpleMode,
     thumbBundlePath,
@@ -450,8 +456,8 @@ export function UltraSimpleView({
         setPercent(70);
         setErrorText([...new Set([...leftRes.warnings, ...rightRes.warnings])].join(" ") || null);
         const vsCtx = buildVersusRenderContext({
-          leftContext: leftRes.context,
-          rightContext: rightRes.context,
+          leftContext: withManualAvatar(leftRes.context, manualAvatarPath),
+          rightContext: withManualAvatar(rightRes.context, rightManualAvatarPath),
           leftReplayPath: replayPath,
           rightReplayPath,
           leftSkinPath: null,
@@ -521,7 +527,7 @@ export function UltraSimpleView({
 
       const exported = await window.osuStudio.composer.exportImage({
         template: thumbImported.template,
-        context: resolved.context,
+        context: withManualAvatar(resolved.context, manualAvatarPath),
         format: "png"
       });
 
@@ -534,7 +540,16 @@ export function UltraSimpleView({
       setPercent(0);
       setErrorText(err instanceof Error ? err.message : String(err));
     }
-  }, [oszPath, replayPath, rightReplayPath, simpleMode, thumbBundlePath, vsBgPreset]);
+  }, [
+    manualAvatarPath,
+    oszPath,
+    replayPath,
+    rightManualAvatarPath,
+    rightReplayPath,
+    simpleMode,
+    thumbBundlePath,
+    vsBgPreset
+  ]);
 
   const handleCancel = useCallback(async (): Promise<void> => {
     const jobId = activeJobIdRef.current;
@@ -672,11 +687,22 @@ export function UltraSimpleView({
                   placeholder="Sol .osr bırakın veya seçin"
                   busy={isBusy}
                   onSelect={(p) => {
+                    if (replayPath && replayPath !== p) setManualAvatarPath(null);
                     setReplayPath(p);
                     setNeedsOsz(false);
                     setErrorText(null);
                   }}
-                  onClear={() => setReplayPath(null)}
+                  onClear={() => {
+                    setReplayPath(null);
+                    setManualAvatarPath(null);
+                  }}
+                  footer={
+                    <AvatarPicker
+                      manualAvatarPath={manualAvatarPath}
+                      disabled={isBusy}
+                      onChange={setManualAvatarPath}
+                    />
+                  }
                 />
                 <DropZoneCard
                   title="Sol Oyuncu Skin"
@@ -726,11 +752,22 @@ export function UltraSimpleView({
                   placeholder="Sağ .osr bırakın veya seçin"
                   busy={isBusy}
                   onSelect={(p) => {
+                    if (rightReplayPath && rightReplayPath !== p) setRightManualAvatarPath(null);
                     setRightReplayPath(p);
                     setNeedsOsz(false);
                     setErrorText(null);
                   }}
-                  onClear={() => setRightReplayPath(null)}
+                  onClear={() => {
+                    setRightReplayPath(null);
+                    setRightManualAvatarPath(null);
+                  }}
+                  footer={
+                    <AvatarPicker
+                      manualAvatarPath={rightManualAvatarPath}
+                      disabled={isBusy}
+                      onChange={setRightManualAvatarPath}
+                    />
+                  }
                 />
                 <DropZoneCard
                   title="Sağ oyuncu skin"
@@ -846,6 +883,7 @@ export function UltraSimpleView({
               placeholder=".osr dosyasını bırakın veya seçin"
               busy={isBusy}
               onSelect={(p) => {
+                if (replayPath && replayPath !== p) setManualAvatarPath(null);
                 setReplayPath(p);
                 setNeedsOsz(false);
                 setOszPath(null);
@@ -853,9 +891,17 @@ export function UltraSimpleView({
               }}
               onClear={() => {
                 setReplayPath(null);
+                setManualAvatarPath(null);
                 setNeedsOsz(false);
                 setOszPath(null);
               }}
+              footer={
+                <AvatarPicker
+                  manualAvatarPath={manualAvatarPath}
+                  disabled={isBusy}
+                  onChange={setManualAvatarPath}
+                />
+              }
             />
 
             <DropZoneCard

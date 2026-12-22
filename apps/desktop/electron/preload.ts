@@ -94,6 +94,7 @@ const api: OsuStudioApi = {
     deleteFile: (category: AssetCategory, name: string) =>
       ipcRenderer.invoke("assets:deleteFile", category, name),
     importCustomPng: (sourcePath?: string) => ipcRenderer.invoke("assets:importCustomPng", sourcePath),
+    importAvatar: (sourcePath?: string) => ipcRenderer.invoke("assets:importAvatar", sourcePath),
     getPreviewUrl: (filePath: string) => ipcRenderer.invoke("assets:getPreviewUrl", filePath)
   },
 

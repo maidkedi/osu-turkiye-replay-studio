@@ -337,6 +337,8 @@ export interface OsuStudioApi {
     importFile(category: AssetCategory, sourcePath?: string, targetName?: string): Promise<AssetItem | null>;
     deleteFile(category: AssetCategory, name: string): Promise<{ ok: boolean }>;
     importCustomPng(sourcePath?: string): Promise<{ relativePath: string; filePath: string; assetUrl: string } | null>;
+    /** Opens a file picker when no sourcePath is given; resolves to null if it is cancelled. */
+    importAvatar(sourcePath?: string): Promise<string | null>;
     getPreviewUrl(filePath: string): Promise<string | null>;
   };
   jobs: {
