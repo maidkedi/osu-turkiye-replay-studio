@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "GitHub Release tag to attach Linux artifacts to"
         required: false
-        default: "v1.0.0"
+        default: "v1.1.0"
 
 permissions:
   contents: write
@@ -187,7 +187,7 @@ jobs:
       - name: Upload Linux artifacts to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'v1.0.0' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v1.1.0' }}
         run: |
           set -euo pipefail
           APPIMG="$(ls "$GITHUB_WORKSPACE"/release/OsuTurkiyeReplayStudio-*-linux-x86_64.AppImage | head -n 1)"
