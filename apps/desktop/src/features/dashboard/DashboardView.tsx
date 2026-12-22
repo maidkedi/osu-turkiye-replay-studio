@@ -535,7 +535,10 @@ export function DashboardView({
 
     setResolvingProfile(true);
     try {
-      const { player, warnings } = await window.osuStudio.osu.resolveProfile({ query });
+      const { player, warnings } = await window.osuStudio.osu.resolveProfile({
+        query,
+        gameMode: context.score.gameMode
+      });
       setContext((prev) => ({
         ...prev,
         player,
@@ -568,7 +571,7 @@ export function DashboardView({
     } finally {
       setResolvingProfile(false);
     }
-  }, [profileQuery, context.player.username, pushToast]);
+  }, [profileQuery, context.player.username, context.score.gameMode, pushToast]);
 
   // Mods tag editor helpers
   const setMods = useCallback((nextMods: string[]): void => {

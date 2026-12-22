@@ -14,6 +14,7 @@ import {
   Play,
   RefreshCw,
   Scissors,
+  Search,
   Sliders,
   Smartphone,
   Swords,
@@ -64,6 +65,11 @@ interface PlayerSideState {
   selectedSkinName: string;
   context: RenderContext | null;
   manualAvatarPath: string | null;
+  profileQuery: string;
+  /** Profile pulled by hand; used again when the replay is reloaded, e.g. for a new beatmap. */
+  profileOverride: string | null;
+  fetchingProfile: boolean;
+  profileError: string | null;
   playstyle: PlaystyleInput[];
   replayDateText: string;
   resolving: boolean;
@@ -79,6 +85,10 @@ const INITIAL_SIDE: PlayerSideState = {
   selectedSkinName: "",
   context: null,
   manualAvatarPath: null,
+  profileQuery: "",
+  profileOverride: null,
+  fetchingProfile: false,
+  profileError: null,
   playstyle: ["keyboard", "mouse"],
   replayDateText: "",
   resolving: false,
@@ -181,12 +191,18 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
       }
       const requestId = `vs_${side}_${Date.now()}`;
       reqRef.current = requestId;
+      const current = side === "left" ? left : right;
+      const profileOverride = current.replayPath === replayPath ? current.profileOverride : null;
 
       setter((prev) => ({
         ...prev,
         replayPath,
-        // Another replay may belong to another player, so do not carry the picture over.
-        manualAvatarPath: prev.replayPath === replayPath ? prev.manualAvatarPath : null,
+        // Another replay may belong to another player, so do not carry the picture or profile over.
+        ...(prev.replayPath === replayPath
+          ? {}
+          : { manualAvatarPath: null, profileQuery: "", profileOverride: null }),
+        fetchingProfile: false,
+        profileError: null,
         resolving: true,
         resolveStage: ".osr ayrıştırılıyor...",
         resolveError: null
@@ -209,6 +225,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
             requestId,
             replayPath,
             oszPath: oszOverride ?? sharedOszPath,
+            profileOverride,
             ppRulesetMode: "auto"
           }),
           timeoutPromise
@@ -245,7 +262,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
         }
       }
     },
-    [sharedOszPath]
+    [sharedOszPath, left, right]
   );
 
   const handleCancelResolve = useCallback((side: "left" | "right") => {
@@ -272,6 +289,52 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
     },
     []
   );
+
+  const handleFetchProfile = async (side: "left" | "right"): Promise<void> => {
+    const state = side === "left" ? left : right;
+    const setter = side === "left" ? setLeft : setRight;
+    const { context, replayPath } = state;
+    if (!context || state.resolving || state.fetchingProfile) return;
+
+    const query = state.profileQuery.trim() || context.player.username.trim();
+    if (!query) {
+      setter((prev) => ({ ...prev, profileError: "Kullanıcı adı, ID veya profil URL'si girin." }));
+      return;
+    }
+
+    setter((prev) => ({ ...prev, fetchingProfile: true, profileError: null }));
+    // Ignores the answer if the replay was changed or reloaded in the meantime.
+    const apply = (patch: (prev: PlayerSideState) => Partial<PlayerSideState>): void =>
+      setter((prev) =>
+        prev.fetchingProfile && prev.replayPath === replayPath
+          ? { ...prev, fetchingProfile: false, ...patch(prev) }
+          : prev
+      );
+    try {
+      const { player, warnings } = await window.osuStudio.osu.resolveProfile({
+        query,
+        gameMode: context.score.gameMode
+      });
+      if (player.userId === null) {
+        // Not found or no connection: keep the player that is already there.
+        apply(() => ({
+          profileError:
+            warnings
+              .join(" ")
+              .replace("avatar, ülke ve sıralama olmadan devam ediliyor", "mevcut oyuncu korundu") ||
+            "Profil alınamadı. Ayarlardaki osu! API bilgilerini kontrol edin."
+        }));
+        return;
+      }
+      apply((prev) => ({
+        context: prev.context ? { ...prev.context, player } : prev.context,
+        profileOverride: query,
+        playstyle: player.playstyle?.length ? player.playstyle : prev.playstyle
+      }));
+    } catch (err) {
+      apply(() => ({ profileError: err instanceof Error ? err.message : String(err) }));
+    }
+  };
 
   const togglePlaystyle = useCallback((side: "left" | "right", input: PlaystyleInput) => {
     const setter = side === "left" ? setLeft : setRight;
@@ -549,6 +612,47 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
 
         {state.context && (
           <div className="space-y-3 pt-1">
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6F6B64]"
+                  strokeWidth={1.5}
+                />
+                <input
+                  type="text"
+                  value={state.profileQuery}
+                  onChange={(e) => {
+                    const profileQuery = e.target.value;
+                    setter((prev) => ({ ...prev, profileQuery }));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleFetchProfile(side);
+                    }
+                  }}
+                  placeholder="Profil URL, nick veya ID"
+                  aria-label={`${isLeft ? "Sol" : "Sağ"} oyuncu profili`}
+                  className="studio-input pl-8"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleFetchProfile(side)}
+                disabled={state.fetchingProfile || state.resolving}
+                className="studio-btn-secondary h-8 shrink-0 px-3 text-xs"
+              >
+                {state.fetchingProfile ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 text-[#A6A199]" strokeWidth={1.5} />
+                )}
+                Profil çek
+              </button>
+            </div>
+            {state.profileError && (
+              <p className="break-words text-[11px] font-medium text-[#E5484D]">{state.profileError}</p>
+            )}
             <AvatarPicker
               autoAvatarPath={state.context.player.avatarPath}
               manualAvatarPath={state.manualAvatarPath}
@@ -750,7 +854,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
               dialogFilters={[{ name: "osu! Beatmap", extensions: ["osz", "osu"] }]}
               icon={<FileAudio className="h-4 w-4" strokeWidth={1.5} />}
               placeholder="Bulunamazsa bırakın"
-              busy={left.resolving || right.resolving}
+              busy={left.resolving || right.resolving || left.fetchingProfile || right.fetchingProfile}
               onSelect={(p) => {
                 setSharedOszPath(p);
                 if (left.replayPath) void resolveSide("left", left.replayPath, p);

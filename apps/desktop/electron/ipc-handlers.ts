@@ -426,6 +426,7 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
       const query = normalizeProfileQuery(req.query);
       const warnings: string[] = [];
       const player = await resolvePlayerProfile(query, {
+        gameMode: req.gameMode,
         clientId: settings.osuApi.clientId,
         clientSecret: settings.osuApi.clientSecret,
         cacheDir: settings.cacheDir,

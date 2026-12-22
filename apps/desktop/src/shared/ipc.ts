@@ -94,6 +94,8 @@ export interface ResolveReplayResult {
 
 export interface ResolveProfileRequest {
   query: string;
+  /** Mode the ranks are for (0 osu!, 1 taiko, 2 catch, 3 mania); osu! when left out. */
+  gameMode?: number;
 }
 
 export type AssetCategory = "mods" | "grades" | "fonts" | "frames";
