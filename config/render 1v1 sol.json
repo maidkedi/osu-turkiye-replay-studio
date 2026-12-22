@@ -95,7 +95,7 @@
 			"StaticAccuracy": false
 		},
 		"HpBar": {
-			"Show": true,
+			"Show": false,
 			"Scale": 0.75,
 			"Opacity": 1,
 			"XOffset": 0,
