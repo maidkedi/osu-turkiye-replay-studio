@@ -59,6 +59,24 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Saved only when the whole job succeeds. Delete the caches under Actions > Caches to fetch newer versions.
+      - name: Cache portable Python & renderers
+        uses: actions/cache@v4
+        with:
+          path: |
+            bin/py-runtime
+            bin/py-renderers
+          key: py-renderers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-py-renderers.ts') }}
+
+      - name: Cache danser & FFmpeg
+        uses: actions/cache@v4
+        with:
+          path: |
+            bin/danser
+            bin/ffmpeg
+          key: danser-ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/package-linux.ts') }}
+
+      # Both scripts below check what is already in bin/ and only download what is missing.
       - name: Setup portable Python 3.12 and Taiko/Catch/Mania renderers
         run: pnpm setup:py-renderers
 

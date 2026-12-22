@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, copyFile, lstat, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { cp, copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -220,8 +220,7 @@ async function flattenPnpmNodeModules(nodeModulesDir: string): Promise<void> {
 
   // 4. Swap flat directory into place.
   await rm(nodeModulesDir, { recursive: true, force: true });
-  await cp(flatDir, nodeModulesDir, { recursive: true, dereference: true });
-  await rm(flatDir, { recursive: true, force: true });
+  await rename(flatDir, nodeModulesDir);
 }
 
 async function assertZeroSymlinks(rootDir: string): Promise<void> {
