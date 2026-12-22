@@ -289,7 +289,9 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
           settingsName: patched.settingsName,
           outBaseName: `${slug}_raw`,
           tempOutputDir,
-          nodbcheck: true,
+          // -nodbcheck kullanılmaz: geçici Songs klasöründe tek harita olduğu için tam tarama
+          // zaten anında biter ve danser veritabanındaki artık var olmayan eski kayıtları temizler.
+          // nodbcheck açıkken danser bu eski kayıtlara güvenip yanlış klasörü açmaya çalışıyordu.
           signal: options.signal
         },
         pass1Emitter
