@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { chmod, copyFile, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import {
   type AppSettings,
   type BootstrapStatus
 } from "@osu-render/contracts";
+import { probeNvencSupport } from "@osu-render/render-engine";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -425,7 +426,7 @@ export async function buildLiveBootstrapStatus(roots: AppRoots): Promise<Bootstr
       ffprobePath: settings.ffprobeBinPath,
       version: ffmpegOk ? "bundled" : "missing",
       nvencSupported: process.platform === "win32",
-      nvencSmokeTestPassed: false,
+      nvencSmokeTestPassed: ffmpegOk && (await probeNvencSupport(settings.ffmpegBinPath)),
       libx264Supported: ffmpegOk
     },
     danser: {
@@ -589,7 +590,8 @@ export function buildDefaultSettings(
     cacheDir: roots.cacheRoot,
     outputDir: roots.outputRoot,
     beatmapMirrors: [...DEFAULT_BEATMAP_MIRRORS],
-    preferredEncoder: isWin ? "h264_nvenc" : "libx264",
+    // "auto": NVIDIA kartı varsa NVENC, yoksa işlemci. NVIDIA olmayan PC'lerde render hata vermesin.
+    preferredEncoder: isWin ? "auto" : "libx264",
     osuApi: { clientId: null, clientSecret: null }
   });
 }
@@ -602,7 +604,50 @@ function isDirEmpty(dirPath: string): boolean {
   }
 }
 
-export async function loadSettings(
+/**
+ * Ayar dosyası işlemlerini sıraya koyar. Yoksa yazma sürerken yapılan okuma yarım dosyayı görür,
+ * sağlam ayarları "bozuk" sanıp kenara taşır ve osu! API bilgileri kaybolur.
+ */
+const settingsQueues = new Map<string, Promise<unknown>>();
+
+function withSettingsQueue<T>(settingsPath: string, task: () => Promise<T>): Promise<T> {
+  const previous = settingsQueues.get(settingsPath) ?? Promise.resolve();
+  const run = previous.then(task, task);
+  settingsQueues.set(settingsPath, run.catch(() => {}));
+  return run;
+}
+
+/** Önce geçici dosyaya yazar, sonra yerine koyar: yarıda kesilen kayıt eski ayarları bozmaz. */
+async function writeSettingsFile(settingsPath: string, settings: AppSettings): Promise<void> {
+  await mkdir(path.dirname(settingsPath), { recursive: true });
+  const tmpPath = `${settingsPath}.${process.pid}.tmp`;
+  try {
+    await writeFile(tmpPath, JSON.stringify(settings, null, 2), "utf8");
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await rename(tmpPath, settingsPath);
+        return;
+      } catch (err) {
+        // Windows'ta antivirüs gibi bir program dosyayı kısa süre kilitleyebilir.
+        const code = (err as NodeJS.ErrnoException).code ?? "";
+        if (attempt >= 5 || !["EPERM", "EACCES", "EBUSY"].includes(code)) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
+      }
+    }
+  } catch (err) {
+    await rm(tmpPath, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+export function loadSettings(
+  roots: AppRoots,
+  options?: { extraOsuCandidates?: readonly string[] }
+): Promise<AppSettings> {
+  return withSettingsQueue(roots.settingsPath, () => loadSettingsNow(roots, options));
+}
+
+async function loadSettingsNow(
   roots: AppRoots,
   options?: { extraOsuCandidates?: readonly string[] }
 ): Promise<AppSettings> {
@@ -619,8 +664,7 @@ export async function loadSettings(
     }
     // Dosya henüz yok: varsayılanları best-effort yaz.
     try {
-      await mkdir(path.dirname(roots.settingsPath), { recursive: true });
-      await writeFile(roots.settingsPath, JSON.stringify(defaults, null, 2), "utf8");
+      await writeSettingsFile(roots.settingsPath, defaults);
     } catch (writeErr) {
       console.error("Varsayılan ayar dosyası yazılamadı:", writeErr);
     }
@@ -725,8 +769,7 @@ export async function loadSettings(
     }
 
     if (dirty) {
-      await mkdir(path.dirname(roots.settingsPath), { recursive: true });
-      await writeFile(roots.settingsPath, JSON.stringify(next, null, 2), "utf8").catch(() => {});
+      await writeSettingsFile(roots.settingsPath, next).catch(() => {});
     }
     return next;
   } catch (err) {
@@ -737,8 +780,7 @@ export async function loadSettings(
 
 export async function saveSettings(roots: AppRoots, input: AppSettings): Promise<AppSettings> {
   const validated = AppSettingsSchema.parse(input);
-  await mkdir(path.dirname(roots.settingsPath), { recursive: true });
-  await writeFile(roots.settingsPath, JSON.stringify(validated, null, 2), "utf8");
+  await withSettingsQueue(roots.settingsPath, () => writeSettingsFile(roots.settingsPath, validated));
   return validated;
 }
 

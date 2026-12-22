@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,8 @@ import {
   getAppRoots,
   loadSettings,
   readBeatmapDirectoryFromOsuCfg,
-  resolveDefaultOsuDirs
+  resolveDefaultOsuDirs,
+  saveSettings
 } from "./paths.js";
 
 describe("paths Linux portability", () => {
@@ -51,7 +52,7 @@ describe("paths Linux portability", () => {
     const defaults = buildDefaultSettings(roots, "win32");
     expect(defaults.danserBinPath.endsWith("danser-cli.exe")).toBe(true);
     expect(defaults.ffmpegBinPath.endsWith("ffmpeg.exe")).toBe(true);
-    expect(defaults.preferredEncoder).toBe("h264_nvenc");
+    expect(defaults.preferredEncoder).toBe("auto");
   });
 
   it("parses BeatmapDirectory from osu!.<user>.cfg and auto-upgrades fallback settings", async () => {
@@ -109,6 +110,40 @@ describe("paths Linux portability", () => {
       expect(loaded.osuSongsDir).toBe(customSongsDir);
       expect(loaded.beatmapMirrors).toContain("https://osu.direct/api/d");
       expect(loaded.beatmapMirrors).toContain("https://beatconnect.io/b");
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("settings file safety", () => {
+  it("keeps API details when settings are saved and loaded at the same time", async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), "osu-settings-race-"));
+    try {
+      const roots = getAppRoots({
+        isPackaged: true,
+        platform: "win32",
+        execPath: path.join(tmp, "OsuReplayStudio.exe"),
+        dataRootOverride: tmp
+      });
+      const base = await loadSettings(roots);
+      const withApi = { ...base, osuApi: { clientId: "123", clientSecret: "test" } };
+      await saveSettings(roots, withApi);
+
+      // Save and load in separate loops, so loads keep landing in the middle of a save.
+      const end = Date.now() + 1500;
+      let lost = 0;
+      const saver = async () => {
+        while (Date.now() < end) await saveSettings(roots, withApi);
+      };
+      const loader = async () => {
+        while (Date.now() < end) {
+          if ((await loadSettings(roots)).osuApi.clientId !== "123") lost++;
+        }
+      };
+      await Promise.all([saver(), loader(), loader()]);
+      expect(lost).toBe(0);
+      expect(await readdir(path.dirname(roots.settingsPath))).toEqual(["app-settings.json"]);
     } finally {
       await rm(tmp, { recursive: true, force: true });
     }
