@@ -65,6 +65,7 @@ import {
   importEmbeddedPreviewLayer,
   importFigmaUrl
 } from "./design-importer.js";
+import { importAvatarImage } from "./avatar-import.js";
 import { RenderJobQueue } from "./job-queue.js";
 import {
   buildLiveBootstrapStatus,
@@ -1121,6 +1122,29 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
         filePath: destPath,
         assetUrl
       };
+    }
+  );
+
+  ipcMain.handle(
+    "assets:importAvatar",
+    async (_event, sourcePath?: string): Promise<string | null> => {
+      let src = sourcePath?.trim();
+      if (!src) {
+        const win = getFocusedOrFirstWindow();
+        const opts = {
+          title: "Profil Fotoğrafı Seç",
+          properties: ["openFile" as const],
+          filters: [
+            { name: "Görsel", extensions: ["png", "jpg", "jpeg", "webp", "gif", "avif"] }
+          ]
+        };
+        const result = win
+          ? await dialog.showOpenDialog(win, opts)
+          : await dialog.showOpenDialog(opts);
+        if (result.canceled || result.filePaths.length === 0) return null;
+        src = result.filePaths[0];
+      }
+      return importAvatarImage(src, roots.cacheRoot);
     }
   );
 

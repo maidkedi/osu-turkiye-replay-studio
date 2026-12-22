@@ -28,6 +28,8 @@ import {
   createInitialRenderContext,
   formatBytes
 } from "./defaults";
+import { AvatarPicker } from "../avatar/AvatarPicker";
+import { withManualAvatar } from "../avatar/avatar-helpers";
 import { DropZoneCard } from "./DropZoneCard";
 import { LivePreviewPanel } from "./LivePreviewPanel";
 import { DanserSettingsModal } from "../danser/DanserSettingsModal";
@@ -171,7 +173,13 @@ export function DashboardView({
   const [loadingSkins, setLoadingSkins] = useState(false);
 
   // Editable RenderContext & timing
-  const [context, setContext] = useState<RenderContext>(() => createInitialRenderContext());
+  const [resolvedContext, setContext] = useState<RenderContext>(() => createInitialRenderContext());
+  // Kept apart from the context so re-resolving the replay or profile does not discard it.
+  const [manualAvatarPath, setManualAvatarPath] = useState<string | null>(null);
+  const context = useMemo(
+    () => withManualAvatar(resolvedContext, manualAvatarPath),
+    [resolvedContext, manualAvatarPath]
+  );
   const [profileQuery, setProfileQuery] = useState<string>("");
   const [customModInput, setCustomModInput] = useState<string>("");
   const [ppRulesetMode, setPpRulesetMode] = useState<PpRulesetMode>("auto");
@@ -490,10 +498,12 @@ export function DashboardView({
 
   const handleSelectReplay = useCallback(
     (path: string): void => {
+      // Another replay may belong to another player, so do not carry the picture over.
+      if (replayPath && replayPath !== path) setManualAvatarPath(null);
       setReplayPath(path);
       void runResolveReplay(path, oszPath, activeSkinPath);
     },
-    [oszPath, activeSkinPath, runResolveReplay]
+    [replayPath, oszPath, activeSkinPath, runResolveReplay]
   );
 
   const handleSelectOsz = useCallback(
@@ -909,6 +919,7 @@ export function DashboardView({
                 onSelect={handleSelectReplay}
                 onClear={() => {
                   setReplayPath(null);
+                  setManualAvatarPath(null);
                   setExtractedOsuPath(null);
                   setResolveWarnings([]);
                 }}
@@ -1080,6 +1091,12 @@ export function DashboardView({
                 Profil çek
               </button>
             </div>
+
+            <AvatarPicker
+              autoAvatarPath={resolvedContext.player.avatarPath}
+              manualAvatarPath={manualAvatarPath}
+              onChange={setManualAvatarPath}
+            />
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="col-span-2">
