@@ -525,7 +525,7 @@ export function DashboardView({
 
     setResolvingProfile(true);
     try {
-      const player = await window.osuStudio.osu.resolveProfile({ query });
+      const { player, warnings } = await window.osuStudio.osu.resolveProfile({ query });
       setContext((prev) => ({
         ...prev,
         player,
@@ -534,11 +534,21 @@ export function DashboardView({
           profileOverride: query
         }
       }));
-      pushToast({
-        kind: "success",
-        title: "Profil güncellendi",
-        detail: `${player.username} (${player.countryCode}${player.globalRank ? ` · #${player.globalRank}` : ""})`
-      });
+      setResolveWarnings(warnings);
+      if (warnings.length > 0) {
+        // Profil çekilemedi, yedek bilgiyle devam ediliyor: "güncellendi" demek yanıltıcı olur.
+        pushToast({
+          kind: "error",
+          title: "Profil alınamadı",
+          detail: warnings.join(" ")
+        });
+      } else {
+        pushToast({
+          kind: "success",
+          title: "Profil güncellendi",
+          detail: `${player.username} (${player.countryCode}${player.globalRank ? ` · #${player.globalRank}` : ""})`
+        });
+      }
     } catch (err: unknown) {
       pushToast({
         kind: "error",

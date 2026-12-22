@@ -378,7 +378,9 @@ export async function executeVersusRenderJob(
           settingsName: leftPatched.settingsName,
           outBaseName: `${slug}_left_raw`,
           tempOutputDir,
-          nodbcheck: true,
+          // -nodbcheck kullanılmaz: geçici Songs klasöründe tek harita olduğu için tam tarama
+          // zaten anında biter ve danser veritabanındaki artık var olmayan eski kayıtları temizler.
+          // nodbcheck açıkken danser bu eski kayıtlara güvenip yanlış klasörü açmaya çalışıyordu.
           signal: options.signal
         },
         leftEmitter
@@ -450,7 +452,6 @@ export async function executeVersusRenderJob(
           settingsName: rightPatched.settingsName,
           outBaseName: `${slug}_right_raw`,
           tempOutputDir,
-          nodbcheck: true,
           signal: options.signal
         },
         rightEmitter

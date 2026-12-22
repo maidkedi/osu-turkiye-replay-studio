@@ -295,7 +295,9 @@ export interface OsuStudioApi {
     resolveReplay(req: ResolveReplayRequest): Promise<ResolveReplayResult>;
     cancelResolve(requestId: string): Promise<{ ok: boolean }>;
     onResolveProgress(listener: (event: ResolveReplayProgressEvent) => void): () => void;
-    resolveProfile(req: ResolveProfileRequest): Promise<RenderContext["player"]>;
+    resolveProfile(
+      req: ResolveProfileRequest
+    ): Promise<{ player: RenderContext["player"]; warnings: string[] }>;
     listSkins(): Promise<string[]>;
   };
   composer: {

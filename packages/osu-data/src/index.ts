@@ -90,6 +90,8 @@ export async function buildRenderContextWithMeta(
 
   const warnings: string[] = [];
   const pushWarning = (message: string): void => {
+    // Aynı API sorunu birden çok istekte (profil, skor pp, beatmap) tekrar raporlanabilir.
+    if (warnings.includes(message)) return;
     warnings.push(message);
     options.onWarning?.(message);
   };
@@ -107,7 +109,8 @@ export async function buildRenderContextWithMeta(
     cacheDir: options.settings.cacheDir,
     fetchFn: options.fetchFn,
     signal: options.signal,
-    timeoutMs: options.apiTimeoutMs ?? options.metadataTimeoutMs
+    timeoutMs: options.apiTimeoutMs ?? options.metadataTimeoutMs,
+    onWarning: pushWarning
   };
 
   if (resolvedOsuPath === null) {

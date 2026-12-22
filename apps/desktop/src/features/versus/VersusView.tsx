@@ -218,7 +218,10 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
           replayDateText: formatReplayDateFromIso(res.context.score.playedAt),
           resolving: false,
           resolveStage: "",
-          resolveError: res.beatmapFound === false ? "Harita bulunamadı (.osz seçebilirsiniz)." : null,
+          resolveError:
+            res.beatmapFound === false
+              ? "Harita bulunamadı (.osz seçebilirsiniz)."
+              : res.warnings.join(" ") || null,
           beatmapFound: res.beatmapFound !== false,
           osuPath: res.extractedOsuPath
         }));
@@ -534,7 +537,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
         {state.resolveError && (
           <div className="flex items-center gap-2 rounded-lg border border-[#E5A93B]/30 bg-[#E5A93B]/10 px-3 py-2 text-xs text-[#E9E4DA]">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#E5A93B]" strokeWidth={1.5} />
-            <span className="truncate">{state.resolveError}</span>
+            <span className="min-w-0 break-words">{state.resolveError}</span>
           </div>
         )}
 
