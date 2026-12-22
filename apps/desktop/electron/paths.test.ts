@@ -116,6 +116,46 @@ describe("paths Linux portability", () => {
   });
 });
 
+describe("installed Windows app data", () => {
+  it("keeps data out of the install folder and follows moved folders", async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), "osu-installed-"));
+    try {
+      const exeDir = path.join(tmp, "app");
+      const userData = path.join(tmp, "appdata");
+      const rootsNow = () =>
+        getAppRoots({
+          isPackaged: true,
+          platform: "win32",
+          execPath: path.join(exeDir, "OsuReplayStudio.exe"),
+          userDataPath: userData
+        });
+      await mkdir(exeDir, { recursive: true });
+      await writeFile(path.join(exeDir, "Uninstall OsuReplayStudio.exe"), "");
+      expect(rootsNow().dataRoot).toBe(userData);
+
+      // Not moved yet: keep using the old folder instead of starting empty.
+      const oldData = path.join(exeDir, "data");
+      await mkdir(path.join(oldData, "workspace"), { recursive: true });
+      expect(rootsNow().dataRoot).toBe(oldData);
+
+      await rm(oldData, { recursive: true });
+      const roots = rootsNow();
+      await saveSettings(roots, {
+        ...buildDefaultSettings(roots),
+        outputDir: path.join(oldData, "workspace", "output"),
+        cacheDir: path.join(oldData, "workspace", "cache"),
+        osuApi: { clientId: "123", clientSecret: "test" }
+      });
+      const loaded = await loadSettings(roots);
+      expect(loaded.outputDir).toBe(path.join(userData, "workspace", "output"));
+      expect(loaded.cacheDir).toBe(path.join(userData, "workspace", "cache"));
+      expect(loaded.osuApi.clientId).toBe("123");
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("settings file safety", () => {
   it("keeps API details when settings are saved and loaded at the same time", async () => {
     const tmp = await mkdtemp(path.join(os.tmpdir(), "osu-settings-race-"));

@@ -451,6 +451,7 @@ exports.default = async function afterPack(context) {
     ...(buildSetup
       ? {
           nsis: {
+            include: path.join(repoRoot, "scripts", "installer.nsh"),
             oneClick: false,
             perMachine: false,
             allowToChangeInstallationDirectory: true,

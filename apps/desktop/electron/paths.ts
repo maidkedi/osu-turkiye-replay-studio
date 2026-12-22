@@ -195,6 +195,9 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
           process.env.APPDATA?.trim() || path.join(os.homedir(), "AppData", "Roaming"),
           "OsuTurkiyeReplayStudio"
         );
+    // Kurulu uygulamada veriler kurulum klasöründe durmaz: güncelleme o klasörü siler.
+    // Eski veriyi kurulum sihirbazı taşır (scripts/installer.nsh); taşınmadıysa yerinde kullanılır.
+    const installedByWizard = existsSync(path.join(exeDir, "Uninstall OsuReplayStudio.exe"));
     const dataRoot = options.dataRootOverride?.trim()
       ? path.resolve(options.dataRootOverride.trim())
       : envDataDir
@@ -204,9 +207,11 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
               process.env.XDG_DATA_HOME?.trim() || path.join(os.homedir(), ".local", "share"),
               "OsuTurkiyeReplayStudio"
             )
-          : isDirectoryWritable(portableDataDir)
-            ? portableDataDir
-            : fallbackUserDataDir;
+          : installedByWizard && !(existsSync(portableDataDir) && !existsSync(path.join(fallbackUserDataDir, "workspace")))
+            ? fallbackUserDataDir
+            : isDirectoryWritable(portableDataDir)
+              ? portableDataDir
+              : fallbackUserDataDir;
     const assetsRoot = path.join(dataRoot, "assets");
     const workspaceRoot = path.join(dataRoot, "workspace");
     const binRoot = path.join(runtimeRoot, "bin");
@@ -693,6 +698,19 @@ async function loadSettingsNow(
   try {
     let dirty = false;
     let next: AppSettings = parsed;
+
+    // Veriler kurulum klasöründen taşındıysa kayıtlı klasör yolları eski yeri gösterir; yenisine çevir.
+    if (roots.isPackaged) {
+      for (const key of ["osuSongsDir", "osuSkinsDir", "osuReplaysDir", "cacheDir", "outputDir"] as const) {
+        const inOldData = /[\\/]data[\\/]workspace[\\/](.+)$/i.exec(next[key]);
+        if (!inOldData || existsSync(next[key])) continue;
+        const moved = path.join(roots.workspaceRoot, inOldData[1]);
+        if (moved !== next[key]) {
+          next = { ...next, [key]: moved };
+          dirty = true;
+        }
+      }
+    }
 
     // Auto-upgrade legacy empty workspace fallback osu! paths when a real osu! install exists.
     const fallbackSongs = path.join(roots.workspaceRoot, "osu", "Songs");
