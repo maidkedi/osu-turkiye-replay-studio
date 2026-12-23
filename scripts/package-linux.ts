@@ -252,7 +252,11 @@ const BUILD_ONLY_EXACT = new Set([
   "enhanced-resolve",
   "tinyglobby",
   "jiti",
-  "fsevents"
+  "fsevents",
+  "lucide-react",
+  "react",
+  "react-dom",
+  "scheduler"
 ]);
 
 const BUILD_ONLY_PREFIXES = [
@@ -598,7 +602,7 @@ exports.default = async function afterPack(context) {
       {
         from: path.join(repoRoot, "assets"),
         to: "runtime/assets",
-        filter: ["**/*"]
+        filter: ["**/*", "!**/*.pdf"]
       },
       {
         from: path.join(repoRoot, "config"),
