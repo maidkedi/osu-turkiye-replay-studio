@@ -334,7 +334,18 @@ async function main(): Promise<void> {
   const flatEntries = await listPackageEntries(stageNodeModules);
   const allDeps: Record<string, string> = {};
   for (const entry of flatEntries) {
-    allDeps[entry.name] = "*";
+    let ver = desktopPkg.dependencies?.[entry.name] ?? "*";
+    if (ver === "*" || ver.startsWith("workspace:")) {
+      try {
+        const pkgJson = JSON.parse(
+          await readFile(path.join(entry.fullPath, "package.json"), "utf8")
+        ) as { version?: string };
+        if (pkgJson.version) ver = pkgJson.version;
+      } catch {
+        // keep fallback
+      }
+    }
+    allDeps[entry.name] = ver;
   }
 
   const stagePackage = {
@@ -353,6 +364,7 @@ async function main(): Promise<void> {
   await writeFile(path.join(stageDir, "package.json"), `${JSON.stringify(stagePackage, null, 2)}\n`, "utf8");
 
   const buildSetup = process.argv.includes("--setup");
+  const bundleDeps = process.argv.includes("--bundle-deps");
   const appVersion = desktopPkg.version ?? "1.0.0";
 
   // Write afterPack hook to prune unused Chromium locales (~40 MB saved, keeping en-US + tr).
@@ -375,21 +387,49 @@ exports.default = async function afterPack(context) {
     "utf8"
   );
 
-  const pyRuntimeBin = path.join(repoRoot, "bin", "py-runtime", "python.exe");
-  const pyRenderersRoot = path.join(repoRoot, "bin", "py-renderers");
-  const pyRendererNames = ["osu-taiko-renderer", "osu-catch-renderer", "osu-mania-renderer"];
-  const missingPy =
-    !existsSync(pyRuntimeBin) || pyRendererNames.some((name) => !existsSync(path.join(pyRenderersRoot, name)));
-  if (missingPy) {
-    console.log("Python runtime/renderers missing; running setup-py-renderers.ts...");
-    runCommand("pnpm", ["exec", "tsx", "scripts/setup-py-renderers.ts"]);
+  if (bundleDeps) {
+    const pyRuntimeBin = path.join(repoRoot, "bin", "py-runtime", "python.exe");
+    const pyRenderersRoot = path.join(repoRoot, "bin", "py-renderers");
+    const pyRendererNames = ["osu-taiko-renderer", "osu-catch-renderer", "osu-mania-renderer"];
+    const missingPy =
+      !existsSync(pyRuntimeBin) || pyRendererNames.some((name) => !existsSync(path.join(pyRenderersRoot, name)));
+    if (missingPy) {
+      console.log("Python runtime/renderers missing; running setup-py-renderers.ts...");
+      runCommand("pnpm", ["exec", "tsx", "scripts/setup-py-renderers.ts"]);
+    }
   }
 
   console.log(
     buildSetup
-      ? "[6/8] Running electron-builder (win nsis + dir target)..."
-      : "[6/8] Running electron-builder (win dir target)..."
+      ? `[6/8] Running electron-builder (win nsis + dir, ${bundleDeps ? "full bundled" : "thin on-demand"} mode)...`
+      : `[6/8] Running electron-builder (win dir, ${bundleDeps ? "full bundled" : "thin on-demand"} mode)...`
   );
+  const bundledBinResources = bundleDeps
+    ? [
+        {
+          from: path.join(repoRoot, "bin", "danser"),
+          to: "runtime/bin/danser",
+          // Leave out what danser saved on this PC; it creates these again when needed.
+          filter: ["**/*", "!danser.log", "!danser.db", "!settings/**", "!replays/**"]
+        },
+        {
+          from: path.join(repoRoot, "bin", "ffmpeg"),
+          to: "runtime/bin/ffmpeg",
+          filter: ["**/*", "!ffplay.exe"]
+        },
+        {
+          from: path.join(repoRoot, "bin", "py-runtime"),
+          to: "runtime/bin/py-runtime",
+          filter: ["**/*", "!**/__pycache__/**"]
+        },
+        {
+          from: path.join(repoRoot, "bin", "py-renderers"),
+          to: "runtime/bin/py-renderers",
+          filter: ["**/*", "!**/__pycache__/**"]
+        }
+      ]
+    : [];
+
   const stageConfig = {
     appId: "com.osuturkiye.replaystudio",
     productName: "OsuReplayStudio",
@@ -399,6 +439,14 @@ exports.default = async function afterPack(context) {
     compression: buildSetup ? "maximum" : "normal",
     afterPack: afterPackPath,
     directories: { output: releaseDir },
+    publish: [
+      {
+        provider: "github",
+        owner: "maidkedi",
+        repo: "osu-turkiye-replay-studio",
+        releaseType: "release"
+      }
+    ],
     asar: true,
     asarUnpack: [
       "**/*.node",
@@ -409,27 +457,7 @@ exports.default = async function afterPack(context) {
     ],
     files: ["dist/**/*", "dist-electron/**/*", "node_modules/**/*", "package.json", "!**/*.map"],
     extraResources: [
-      {
-        from: path.join(repoRoot, "bin", "danser"),
-        to: "runtime/bin/danser",
-        // Leave out what danser saved on this PC; it creates these again when needed.
-        filter: ["**/*", "!danser.log", "!danser.db", "!settings/**", "!replays/**"]
-      },
-      {
-        from: path.join(repoRoot, "bin", "ffmpeg"),
-        to: "runtime/bin/ffmpeg",
-        filter: ["**/*", "!ffplay.exe"]
-      },
-      {
-        from: path.join(repoRoot, "bin", "py-runtime"),
-        to: "runtime/bin/py-runtime",
-        filter: ["**/*", "!**/__pycache__/**"]
-      },
-      {
-        from: path.join(repoRoot, "bin", "py-renderers"),
-        to: "runtime/bin/py-renderers",
-        filter: ["**/*", "!**/__pycache__/**"]
-      },
+      ...bundledBinResources,
       {
         from: path.join(repoRoot, "assets"),
         to: "runtime/assets",
@@ -475,19 +503,29 @@ exports.default = async function afterPack(context) {
     process.platform === "win32" ? "electron-builder.cmd" : "electron-builder"
   );
   const builderArgs = buildSetup
-    ? ["--win", "nsis", "dir", "--config", stageConfigPath]
-    : ["--win", "dir", "--config", stageConfigPath];
+    ? ["--win", "nsis", "dir", "--publish", "never", "--config", stageConfigPath]
+    : ["--win", "dir", "--publish", "never", "--config", stageConfigPath];
   runCommand(electronBuilderBin, builderArgs, {
     cwd: stageDir
   });
 
   if (buildSetup) {
     const setupPath = path.join(releaseDir, `OsuTurkiyeReplayStudio-Setup-${appVersion}.exe`);
+    const blockmapPath = `${setupPath}.blockmap`;
+    const latestYmlPath = path.join(releaseDir, "latest.yml");
     if (!existsSync(setupPath)) {
       throw new Error(`Expected NSIS setup executable not found: ${setupPath}`);
     }
+    if (!existsSync(blockmapPath)) {
+      throw new Error(`Expected NSIS blockmap not found: ${blockmapPath}`);
+    }
+    if (!existsSync(latestYmlPath)) {
+      throw new Error(`Expected auto-update metadata latest.yml not found: ${latestYmlPath}`);
+    }
     const setupMb = ((await stat(setupPath)).size / (1024 * 1024)).toFixed(1);
     console.log(`Setup EXE:   ${setupPath} (${setupMb} MB)`);
+    console.log(`Blockmap:    ${blockmapPath}`);
+    console.log(`Auto-Update: ${latestYmlPath}`);
   }
 
   console.log("[7/8] Verifying packaged executable and unpacked native modules...");
@@ -507,15 +545,20 @@ exports.default = async function afterPack(context) {
     }
   }
   const runtimeDir = path.join(releaseDir, "win-unpacked", "resources", "runtime");
-  for (const requiredRel of [
-    path.join("bin", "py-runtime", "python.exe"),
-    path.join("bin", "py-renderers", "osu-taiko-renderer"),
-    path.join("bin", "py-renderers", "osu-catch-renderer"),
-    path.join("bin", "py-renderers", "osu-mania-renderer")
-  ]) {
-    const checkPath = path.join(runtimeDir, requiredRel);
-    if (!existsSync(checkPath)) {
-      throw new Error(`Expected bundled Python runtime/renderer missing: ${checkPath}`);
+  if (!existsSync(path.join(runtimeDir, "rosu-pp-202607", "rosu_pp_202607.wasm"))) {
+    throw new Error("Expected bundled rosu_pp_202607.wasm missing.");
+  }
+  if (bundleDeps) {
+    for (const requiredRel of [
+      path.join("bin", "py-runtime", "python.exe"),
+      path.join("bin", "py-renderers", "osu-taiko-renderer"),
+      path.join("bin", "py-renderers", "osu-catch-renderer"),
+      path.join("bin", "py-renderers", "osu-mania-renderer")
+    ]) {
+      const checkPath = path.join(runtimeDir, requiredRel);
+      if (!existsSync(checkPath)) {
+        throw new Error(`Expected bundled Python runtime/renderer missing: ${checkPath}`);
+      }
     }
   }
 

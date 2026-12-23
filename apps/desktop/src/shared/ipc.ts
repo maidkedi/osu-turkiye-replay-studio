@@ -327,6 +327,30 @@ export interface DependencyProgressEvent {
   message: string;
 }
 
+export type UpdaterPhase =
+  | "idle"
+  | "checking"
+  | "available"
+  | "downloading"
+  | "downloaded"
+  | "up-to-date"
+  | "portable-available"
+  | "error";
+
+export interface UpdaterStatus {
+  phase: UpdaterPhase;
+  currentVersion: string;
+  latestVersion: string | null;
+  releaseNotes: string | null;
+  releaseUrl: string | null;
+  percent: number;
+  bytesPerSecond: number;
+  transferred: number;
+  total: number;
+  error: string | null;
+  supportsAutoInstall: boolean;
+}
+
 export interface OsuStudioApi {
   getPathForFile: (file: File) => string;
   bootstrap: {
@@ -418,6 +442,13 @@ export interface OsuStudioApi {
     install(componentIds: DependencyId[]): Promise<DependenciesStatus>;
     cancel(): Promise<{ ok: boolean }>;
     onProgress(listener: (event: DependencyProgressEvent) => void): () => void;
+  };
+  updater: {
+    getStatus(): Promise<UpdaterStatus>;
+    check(): Promise<UpdaterStatus>;
+    download(): Promise<UpdaterStatus>;
+    installNow(): Promise<{ ok: boolean; message?: string }>;
+    onStateChange(listener: (status: UpdaterStatus) => void): () => void;
   };
 }
 

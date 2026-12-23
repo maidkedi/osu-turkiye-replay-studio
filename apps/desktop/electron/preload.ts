@@ -17,6 +17,7 @@ import type {
   StudioFigmaImportRequest,
   TemplateBundleExportRequest,
   TemplateBundleImportRequest,
+  UpdaterStatus,
   VersusExportThumbnailRequest,
   VersusPreviewRequest,
   ShortsExportProgressEvent
@@ -165,6 +166,20 @@ const api: OsuStudioApi = {
       ipcRenderer.on("deps:progress", wrapped);
       return () => {
         ipcRenderer.removeListener("deps:progress", wrapped);
+      };
+    }
+  },
+
+  updater: {
+    getStatus: () => ipcRenderer.invoke("updater:getStatus"),
+    check: () => ipcRenderer.invoke("updater:check"),
+    download: () => ipcRenderer.invoke("updater:download"),
+    installNow: () => ipcRenderer.invoke("updater:installNow"),
+    onStateChange: (listener: (status: UpdaterStatus) => void) => {
+      const wrapped = (_event: IpcRendererEvent, payload: UpdaterStatus) => listener(payload);
+      ipcRenderer.on("updater:stateChange", wrapped);
+      return () => {
+        ipcRenderer.removeListener("updater:stateChange", wrapped);
       };
     }
   }

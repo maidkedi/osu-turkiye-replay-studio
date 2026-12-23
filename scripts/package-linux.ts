@@ -352,9 +352,14 @@ async function assertZeroSymlinks(rootDir: string): Promise<void> {
 
 async function main(): Promise<void> {
   const refreshDeps = process.argv.includes("--refresh-deps");
+  const bundleDeps = process.argv.includes("--bundle-deps");
 
-  console.log("[1/8] Ensuring Linux x64 binaries (danser-go + static ffmpeg/ffprobe)...");
-  await ensureLinuxBinaries(refreshDeps);
+  if (bundleDeps) {
+    console.log("[1/8] Ensuring Linux x64 binaries (danser-go + static ffmpeg/ffprobe)...");
+    await ensureLinuxBinaries(refreshDeps);
+  } else {
+    console.log("[1/8] Thin Linux build mode (skipping bundled bin/ download; downloaded on first launch)...");
+  }
 
   console.log("[2/8] Building workspace...");
   runCommand("pnpm", ["-r", "build"]);
@@ -440,7 +445,16 @@ async function main(): Promise<void> {
   const appVersion = desktopPkg.version ?? "1.0.0";
   const allDeps: Record<string, string> = {};
   for (const entry of await listPackageEntries(stageNodeModules)) {
-    allDeps[entry.name] = "*";
+    let ver = "*";
+    try {
+      const pkgJson = JSON.parse(
+        await readFile(path.join(entry.fullPath, "package.json"), "utf8")
+      ) as { version?: string };
+      if (pkgJson.version) ver = pkgJson.version;
+    } catch {
+      // keep fallback
+    }
+    allDeps[entry.name] = ver;
   }
 
   const stagePackage = {
@@ -528,6 +542,31 @@ exports.default = async function afterPack(context) {
     "utf8"
   );
 
+  const bundledBinResources = bundleDeps
+    ? [
+        {
+          from: binDanserDir,
+          to: "runtime/bin/danser",
+          filter: ["**/*", "!danser.log", "!danser.db", "!settings/**", "!replays/**"]
+        },
+        {
+          from: binFfmpegDir,
+          to: "runtime/bin/ffmpeg",
+          filter: ["**/*", "!ffplay", "!ffplay.exe"]
+        },
+        {
+          from: path.join(repoRoot, "bin", "py-runtime"),
+          to: "runtime/bin/py-runtime",
+          filter: ["**/*", "!**/__pycache__/**"]
+        },
+        {
+          from: path.join(repoRoot, "bin", "py-renderers"),
+          to: "runtime/bin/py-renderers",
+          filter: ["**/*", "!**/__pycache__/**"]
+        }
+      ]
+    : [];
+
   const stageConfig = {
     appId: "com.osuturkiye.replaystudio",
     productName: "OsuReplayStudio",
@@ -537,6 +576,14 @@ exports.default = async function afterPack(context) {
     compression: "normal",
     afterPack: afterPackPath,
     directories: { output: releaseDir },
+    publish: [
+      {
+        provider: "github",
+        owner: "maidkedi",
+        repo: "osu-turkiye-replay-studio",
+        releaseType: "release"
+      }
+    ],
     asar: true,
     asarUnpack: [
       "**/*.node",
@@ -547,26 +594,7 @@ exports.default = async function afterPack(context) {
     ],
     files: ["dist/**/*", "dist-electron/**/*", "node_modules/**/*", "package.json", "!**/*.map"],
     extraResources: [
-      {
-        from: binDanserDir,
-        to: "runtime/bin/danser",
-        filter: ["**/*", "!danser.log", "!danser.db", "!settings/**", "!replays/**"]
-      },
-      {
-        from: binFfmpegDir,
-        to: "runtime/bin/ffmpeg",
-        filter: ["**/*", "!ffplay", "!ffplay.exe"]
-      },
-      {
-        from: path.join(repoRoot, "bin", "py-runtime"),
-        to: "runtime/bin/py-runtime",
-        filter: ["**/*", "!**/__pycache__/**"]
-      },
-      {
-        from: path.join(repoRoot, "bin", "py-renderers"),
-        to: "runtime/bin/py-renderers",
-        filter: ["**/*", "!**/__pycache__/**"]
-      },
+      ...bundledBinResources,
       {
         from: path.join(repoRoot, "assets"),
         to: "runtime/assets",
@@ -601,9 +629,9 @@ exports.default = async function afterPack(context) {
   const stageConfigPath = path.join(stageDir, "electron-builder.json");
   await writeFile(stageConfigPath, `${JSON.stringify(stageConfig, null, 2)}\n`, "utf8");
 
-  console.log("[7/8] Running electron-builder (linux AppImage + tar.gz + dir)...");
+  console.log(`[7/8] Running electron-builder (linux AppImage + tar.gz + dir, ${bundleDeps ? "full bundled" : "thin on-demand"})...`);
   const electronBuilderBin = path.join(repoRoot, "node_modules", ".bin", "electron-builder");
-  runCommand(electronBuilderBin, ["--linux", "--x64", "--config", stageConfigPath], {
+  runCommand(electronBuilderBin, ["--linux", "--x64", "--publish", "never", "--config", stageConfigPath], {
     cwd: stageDir,
     // `compression` does not reach tar.gz: electron-builder always uses the slowest gzip level (9) there.
     env: { ELECTRON_BUILDER_COMPRESSION_LEVEL: "5", ...process.env }

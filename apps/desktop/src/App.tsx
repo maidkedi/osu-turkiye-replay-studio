@@ -19,6 +19,7 @@ import { TemplateStudioView } from "./features/studio/TemplateStudioView";
 import { SettingsView } from "./features/settings/SettingsView";
 import { UltraSimpleView } from "./features/simple/UltraSimpleView";
 import { DependencySetupModal } from "./features/setup/DependencySetupModal";
+import { UpdateBanner } from "./components/UpdateBanner";
 
 type TabId = "dashboard" | "versus" | "shorts" | "queue" | "studio" | "settings";
 
@@ -201,6 +202,7 @@ export function App() {
   if (appSettings?.ultraSimpleMode) {
     return (
       <>
+        <UpdateBanner activeJobCount={activeJobCount} />
         <UltraSimpleView
           initialSettings={appSettings}
           onExit={handleExitUltraSimple}
@@ -231,6 +233,7 @@ export function App() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#141619] text-[#E9E4DA]">
+      <UpdateBanner activeJobCount={activeJobCount} />
       <aside className="flex w-56 shrink-0 flex-col border-r border-[rgba(233,228,218,0.08)] bg-[#101215]">
         <div className="flex h-14 items-center gap-3 border-b border-[rgba(233,228,218,0.08)] px-4">
           <img

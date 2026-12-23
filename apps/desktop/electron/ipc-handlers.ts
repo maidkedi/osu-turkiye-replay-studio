@@ -68,6 +68,7 @@ import { importAvatarImage } from "./avatar-import.js";
 import { extractOszForReplay } from "./osz-extract.js";
 import { RenderJobQueue } from "./job-queue.js";
 import { DependencyManager, type DependencyId } from "./dependency-manager.js";
+import { AppUpdaterService } from "./updater.js";
 import { OsuLogin, osuLoginPath } from "./osu-login.js";
 import {
   buildLiveBootstrapStatus,
@@ -233,6 +234,16 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
   });
 
   const depsManager = new DependencyManager();
+  const updater = new AppUpdaterService({
+    onStateChange: (status) => broadcast("updater:stateChange", status),
+    hasActiveRender: () =>
+      queue
+        .list()
+        .some((j) => j.status !== "completed" && j.status !== "cancelled" && j.status !== "failed"),
+    openExternal: (url) => shell.openExternal(url),
+    isSmokeTest: process.env.OSU_STUDIO_SMOKE_TEST === "1"
+  });
+  updater.scheduleStartupCheck(4000);
 
   // ── 1. bootstrap:* ──────────────────────────────────────────────────────
   ipcMain.handle("bootstrap:getStatus", async (): Promise<BootstrapStatus | null> => {
@@ -1310,6 +1321,12 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
     depsManager.cancel();
     return { ok: true };
   });
+
+  // ── 10. updater:* ───────────────────────────────────────────────────────
+  ipcMain.handle("updater:getStatus", async () => updater.getStatus());
+  ipcMain.handle("updater:check", async () => updater.check());
+  ipcMain.handle("updater:download", async () => updater.download());
+  ipcMain.handle("updater:installNow", async () => updater.installNow());
 
   return { queue };
 }

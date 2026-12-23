@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BootstrapStatus } from "@osu-render/contracts";
-import type { DependenciesStatus, DependencyId, DependencyProgressEvent } from "../../shared/ipc";
+import type { DependenciesStatus, DependencyId, DependencyProgressEvent, UpdaterStatus } from "../../shared/ipc";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -37,6 +37,8 @@ function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
 export function DependencyHealthCard() {
   const [status, setStatus] = useState<BootstrapStatus | null>(null);
   const [depsStatus, setDepsStatus] = useState<DependenciesStatus | null>(null);
+  const [updaterStatus, setUpdaterStatus] = useState<UpdaterStatus | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
   const [installingId, setInstallingId] = useState<DependencyId | null>(null);
@@ -49,12 +51,14 @@ export function DependencyHealthCard() {
     setLoading(true);
     setError(null);
     try {
-      const [data, deps] = await Promise.all([
+      const [data, deps, upd] = await Promise.all([
         window.osuStudio.bootstrap.getStatus(),
-        window.osuStudio.deps?.status ? window.osuStudio.deps.status().catch(() => null) : Promise.resolve(null)
+        window.osuStudio.deps?.status ? window.osuStudio.deps.status().catch(() => null) : Promise.resolve(null),
+        window.osuStudio.updater?.getStatus ? window.osuStudio.updater.getStatus().catch(() => null) : Promise.resolve(null)
       ]);
       setStatus(data);
       setDepsStatus(deps);
+      setUpdaterStatus(upd);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -64,10 +68,25 @@ export function DependencyHealthCard() {
 
   useEffect(() => {
     void loadStatus();
+    const unsubUpd = window.osuStudio.updater?.onStateChange
+      ? window.osuStudio.updater.onStateChange((next) => setUpdaterStatus(next))
+      : undefined;
     return () => {
       unsubRef.current?.();
+      unsubUpd?.();
     };
   }, [loadStatus]);
+
+  const handleCheckUpdate = async () => {
+    if (!window.osuStudio.updater?.check) return;
+    setCheckingUpdate(true);
+    try {
+      const res = await window.osuStudio.updater.check();
+      setUpdaterStatus(res);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const handleInstallComponent = async (componentId: DependencyId) => {
     if (!window.osuStudio.deps?.install) return;
@@ -131,21 +150,45 @@ export function DependencyHealthCard() {
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={verifying}
-          onClick={handleVerifyAndTest}
-          className="flex items-center gap-2 rounded-md bg-[#E41B42] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#C81639] disabled:opacity-50"
-        >
-          {verifying ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <RefreshCw className="h-3.5 w-3.5" />
+        <div className="flex flex-wrap items-center gap-2">
+          {updaterStatus && (
+            <button
+              type="button"
+              disabled={checkingUpdate || updaterStatus.phase === "checking" || updaterStatus.phase === "downloading"}
+              onClick={() => void handleCheckUpdate()}
+              className="studio-btn-secondary h-8 px-3 text-xs"
+            >
+              {checkingUpdate || updaterStatus.phase === "checking" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              <span>
+                v{updaterStatus.currentVersion} ·{" "}
+                {updaterStatus.phase === "up-to-date"
+                  ? "Güncel"
+                  : updaterStatus.phase === "available" || updaterStatus.phase === "portable-available"
+                    ? `v${updaterStatus.latestVersion} mevcut`
+                    : "Güncelleme Denetle"}
+              </span>
+            </button>
           )}
-          <span>
-            {verifying ? "Doğrulanıyor..." : "İndir / Doğrula / NVENC Test Et"}
-          </span>
-        </button>
+          <button
+            type="button"
+            disabled={verifying}
+            onClick={handleVerifyAndTest}
+            className="flex items-center gap-2 rounded-md bg-[#E41B42] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#C81639] disabled:opacity-50"
+          >
+            {verifying ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {verifying ? "Doğrulanıyor..." : "Doğrula / NVENC Test Et"}
+            </span>
+          </button>
+        </div>
       </div>
 
       {error && (

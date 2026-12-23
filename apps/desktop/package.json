@@ -18,6 +18,7 @@
     "@osu-render/osu-data": "workspace:*",
     "@osu-render/render-engine": "workspace:*",
     "adm-zip": "^0.6.1",
+    "electron-updater": "^6.8.11",
     "flag-icons": "7.2.3",
     "fzstd": "^0.1.1",
     "kiwi-schema": "^0.5.0",

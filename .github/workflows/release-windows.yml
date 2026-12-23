@@ -1,0 +1,73 @@
+name: Build & Release Windows x64
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag to attach Windows artifacts to"
+        required: false
+        default: "v1.2.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "10"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Typecheck & unit tests
+        run: |
+          pnpm -r typecheck
+          pnpm -r test
+
+      - name: Build thin Windows NSIS Setup, blockmap & latest.yml
+        run: pnpm package:win -- --setup
+
+      - name: Verify thin setup artifacts
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "release\OsuTurkiyeReplayStudio-Setup-*.exe" | Select-Object -First 1
+          $blockmap = Get-ChildItem "release\OsuTurkiyeReplayStudio-Setup-*.exe.blockmap" | Select-Object -First 1
+          $latest = Get-Item "release\latest.yml"
+          if (-not $setup -or -not $blockmap -or -not $latest) {
+            throw "Missing required release artifacts (setup, blockmap, or latest.yml)"
+          }
+          Write-Host ("Setup: {0} ({1:N1} MB)" -f $setup.Name, ($setup.Length / 1MB))
+          Write-Host ("Blockmap: {0}" -f $blockmap.Name)
+          Write-Host ("Auto-Update: {0}" -f $latest.Name)
+
+      - name: Upload Windows artifacts to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          $setup = (Get-ChildItem "release\OsuTurkiyeReplayStudio-Setup-*.exe" | Select-Object -First 1).FullName
+          $blockmap = (Get-ChildItem "release\OsuTurkiyeReplayStudio-Setup-*.exe.blockmap" | Select-Object -First 1).FullName
+          $latest = (Get-Item "release\latest.yml").FullName
+          gh release view $env:RELEASE_TAG 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:RELEASE_TAG --title "osu!türkiye Replay Studio $env:RELEASE_TAG" --generate-notes
+          }
+          gh release upload $env:RELEASE_TAG $setup $blockmap $latest --clobber
