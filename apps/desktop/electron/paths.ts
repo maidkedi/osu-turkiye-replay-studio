@@ -421,6 +421,8 @@ export async function buildLiveBootstrapStatus(roots: AppRoots): Promise<Bootstr
     supportedFlags = [];
   }
 
+  const nvencSmokeTestPassed = ffmpegOk && (await probeNvencSupport(settings.ffmpegBinPath));
+
   const status = BootstrapStatusSchema.parse({
     ok: danserOk && ffmpegOk && ffprobeOk && renderConfigOk,
     timestamp: new Date().toISOString(),
@@ -430,8 +432,8 @@ export async function buildLiveBootstrapStatus(roots: AppRoots): Promise<Bootstr
       ffmpegPath: settings.ffmpegBinPath,
       ffprobePath: settings.ffprobeBinPath,
       version: ffmpegOk ? "bundled" : "missing",
-      nvencSupported: process.platform === "win32",
-      nvencSmokeTestPassed: ffmpegOk && (await probeNvencSupport(settings.ffmpegBinPath)),
+      nvencSupported: nvencSmokeTestPassed,
+      nvencSmokeTestPassed,
       libx264Supported: ffmpegOk
     },
     danser: {

@@ -1,5 +1,5 @@
 import { createCanvas, loadImage, Path2D, type Image } from "@napi-rs/canvas";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import {
@@ -132,19 +132,92 @@ function formatStat(n: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
+const VERSUS_IMAGE_CACHE_MAX = 24;
+const versusImageCache = new Map<string, Image>();
+
+function lruGetImage(key: string): Image | undefined {
+  const hit = versusImageCache.get(key);
+  if (!hit) return undefined;
+  versusImageCache.delete(key);
+  versusImageCache.set(key, hit);
+  return hit;
+}
+
+function lruSetImage(key: string, img: Image): void {
+  if (versusImageCache.has(key)) {
+    versusImageCache.delete(key);
+  } else if (versusImageCache.size >= VERSUS_IMAGE_CACHE_MAX) {
+    const oldest = versusImageCache.keys().next().value;
+    if (oldest !== undefined) versusImageCache.delete(oldest);
+  }
+  versusImageCache.set(key, img);
+}
+
+function fileCacheKey(filePath: string, suffix = ""): string {
+  try {
+    const st = statSync(filePath);
+    return `${filePath}|${Math.trunc(st.mtimeMs)}|${st.size}${suffix}`;
+  } catch {
+    return `${filePath}${suffix}`;
+  }
+}
+
 async function tryLoadImage(filePath: string | null | undefined): Promise<Image | null> {
   if (!filePath || !existsSync(filePath)) return null;
+  const cacheKey = fileCacheKey(filePath);
+  const cached = lruGetImage(cacheKey);
+  if (cached) return cached;
   try {
-    return await loadImage(filePath);
+    const img = await loadImage(filePath);
+    lruSetImage(cacheKey, img);
+    return img;
   } catch {
     try {
       // Fall back to sharp PNG transcoding for webp/avif/odd formats.
       const buf = await sharp(filePath).png().toBuffer();
-      return await loadImage(buf);
+      const img = await loadImage(buf);
+      lruSetImage(cacheKey, img);
+      return img;
     } catch {
       return null;
     }
   }
+}
+
+async function loadBlurredBackground(
+  filePath: string,
+  width: number,
+  height: number,
+  blurRadius: number
+): Promise<Image> {
+  const key = fileCacheKey(filePath, `|blur:${width}x${height}x${blurRadius}`);
+  const cached = lruGetImage(key);
+  if (cached) return cached;
+  const blurredBuf = await sharp(filePath)
+    .resize(width, height, { fit: "cover" })
+    .blur(blurRadius)
+    .png()
+    .toBuffer();
+  const img = await loadImage(blurredBuf);
+  lruSetImage(key, img);
+  return img;
+}
+
+async function loadRasterizedSvg(
+  filePath: string,
+  targetW: number,
+  targetH: number
+): Promise<Image> {
+  const key = fileCacheKey(filePath, `|svg:${targetW}x${targetH}`);
+  const cached = lruGetImage(key);
+  if (cached) return cached;
+  const buf = await sharp(filePath)
+    .resize(targetW, targetH, { fit: "cover" })
+    .png()
+    .toBuffer();
+  const img = await loadImage(buf);
+  lruSetImage(key, img);
+  return img;
 }
 
 function drawCoverImage(
@@ -316,12 +389,12 @@ export async function composeVersusOverlay(
   );
   if (bgResolved.path && existsSync(bgResolved.path)) {
     if (bgResolved.isBeatmapBg) {
-      const blurredBuf = await sharp(bgResolved.path)
-        .resize(width, height, { fit: "cover" })
-        .blur(Math.max(1, Math.round(16 * s)))
-        .png()
-        .toBuffer();
-      const blurredImg = await loadImage(blurredBuf);
+      const blurredImg = await loadBlurredBackground(
+        bgResolved.path,
+        width,
+        height,
+        Math.max(1, Math.round(16 * s))
+      );
       ctx.drawImage(blurredImg, 0, 0, width, height);
       ctx.fillStyle = "rgba(10, 12, 18, 0.56)";
       ctx.fillRect(0, 0, width, height);
@@ -470,11 +543,7 @@ export async function composeVersusOverlay(
       if (!existsSync(candidate)) continue;
       if (candidate.toLowerCase().endsWith(".svg")) {
         try {
-          const buf = await sharp(candidate)
-            .resize(Math.round(w * s * 2), Math.round(h * s * 2), { fit: "cover" })
-            .png()
-            .toBuffer();
-          img = await loadImage(buf);
+          img = await loadRasterizedSvg(candidate, Math.round(w * s * 2), Math.round(h * s * 2));
           break;
         } catch {
           // try next

@@ -132,6 +132,9 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const playheadLineRef = useRef<HTMLDivElement | null>(null);
+  const playheadTimeRef = useRef<HTMLSpanElement | null>(null);
+  const lastReactPlayheadSyncRef = useRef<number>(0);
   const scrubbingRef = useRef(false);
   const trimDragRef = useRef<TrimDragState | null>(null);
   const lastInitialPathRef = useRef<string | null>(null);
@@ -169,6 +172,19 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
     () => (outro.enabled ? Math.max(0, totalDur - outro.durationSec) : totalDur + 1),
     [outro.enabled, outro.durationSec, totalDur]
   );
+  const outroStartRef = useRef<number>(outroStartSec);
+  outroStartRef.current = outroStartSec;
+
+  const paintPlayheadDom = useCallback((sec: number) => {
+    const scale = trackScaleRef.current;
+    const pct = scale > 0 ? Math.min(100, Math.max(0, (sec / scale) * 100)) : 0;
+    if (playheadLineRef.current) {
+      playheadLineRef.current.style.left = `${pct}%`;
+    }
+    if (playheadTimeRef.current) {
+      playheadTimeRef.current.textContent = formatTime(sec);
+    }
+  }, []);
 
   const outroAlpha = useMemo(() => {
     if (!outro.enabled || totalDur <= 0 || playheadSec < outroStartSec) return 0;
@@ -293,9 +309,15 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
     );
     if (Math.abs(nextPlayhead - playheadRef.current) > 0.008) {
       playheadRef.current = nextPlayhead;
-      setPlayheadSec(nextPlayhead);
+      paintPlayheadDom(nextPlayhead);
+      const now = performance.now();
+      const inOutroZone = nextPlayhead >= outroStartRef.current - 0.1;
+      if (inOutroZone || now - lastReactPlayheadSyncRef.current >= 250) {
+        lastReactPlayheadSyncRef.current = now;
+        setPlayheadSec(nextPlayhead);
+      }
     }
-  }, []);
+  }, [paintPlayheadDom]);
 
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
@@ -323,6 +345,7 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
       });
     } else {
       video.pause();
+      setPlayheadSec(playheadRef.current);
     }
   }, [seekToTimeline, videoError]);
 
@@ -818,7 +841,7 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
                       {formatTime(totalDur)}
                     </span>
                     <span className="font-mono text-[11px] tabular-nums text-[#A6A199]">
-                      {formatTime(playheadSec)} / {formatTime(totalDur)}
+                      <span ref={playheadTimeRef}>{formatTime(playheadSec)}</span> / {formatTime(totalDur)}
                     </span>
                     <span className="rounded bg-[#141619] px-2 py-0.5 text-[11px] text-[#6F6B64]">
                       {segments.length} parça
@@ -1060,6 +1083,7 @@ export function ShortsEditorView({ initialVideoPath }: ShortsEditorViewProps): J
                     </div>
 
                     <div
+                      ref={playheadLineRef}
                       style={{ left: `${playheadPct}%` }}
                       className="pointer-events-none absolute -top-1 bottom-0 z-20 w-0.5 -translate-x-1/2 bg-[#FAF8F5]"
                     >

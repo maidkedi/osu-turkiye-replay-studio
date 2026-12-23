@@ -164,7 +164,7 @@ async function ensureLinuxBinaries(refreshDeps: boolean): Promise<void> {
       const flagMatches = [...new Set(helpOutput.match(/-[a-zA-Z][a-zA-Z0-9_-]*/g) ?? [])];
       const capabilities = {
         probedAt: new Date().toISOString(),
-        binaryPath: danserCli,
+        binaryPath: "danser-cli",
         supportedFlags: flagMatches,
         hasSettings: helpOutput.includes("-settings"),
         hasReplay: helpOutput.includes("-replay"),

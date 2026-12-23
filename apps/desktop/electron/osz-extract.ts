@@ -59,6 +59,7 @@ async function unpackOsz(
 
   const zip = new AdmZip(buf);
   const extractedOsuFiles: string[] = [];
+  const osuMd5Map = new Map<string, string>();
   let entryCount = 0;
   let totalUncompressedBytes = 0;
 
@@ -102,6 +103,7 @@ async function unpackOsz(
 
     if (dest.toLowerCase().endsWith(".osu")) {
       extractedOsuFiles.push(dest);
+      osuMd5Map.set(dest, crypto.createHash("md5").update(data).digest("hex").toLowerCase());
     }
   }
 
@@ -112,8 +114,7 @@ async function unpackOsz(
 
   const expectedMd5 = targetBeatmapMd5.toLowerCase();
   for (const osuFile of extractedOsuFiles) {
-    const content = await readFile(osuFile);
-    const md5 = crypto.createHash("md5").update(content).digest("hex").toLowerCase();
+    const md5 = osuMd5Map.get(osuFile);
     if (md5 === expectedMd5) {
       return { osuFilePath: osuFile, warnings };
     }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import { Loader2, LogIn, LogOut } from "lucide-react";
 import type { OsuLoginStatus } from "../../shared/ipc";
 
@@ -7,9 +7,16 @@ export function OsuLoginPanel(): JSX.Element | null {
   const [status, setStatus] = useState<OsuLoginStatus | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const waitingRef = useRef(false);
+  waitingRef.current = waiting;
 
   useEffect(() => {
     void window.osuStudio.osu.loginStatus().then(setStatus).catch(() => {});
+    return () => {
+      if (waitingRef.current) {
+        void window.osuStudio.osu.cancelLogin().catch(() => {});
+      }
+    };
   }, []);
 
   if (!status) return null;

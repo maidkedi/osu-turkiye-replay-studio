@@ -181,6 +181,11 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
     });
   }, []);
 
+  const leftStateRef = useRef(left);
+  const rightStateRef = useRef(right);
+  leftStateRef.current = left;
+  rightStateRef.current = right;
+
   const resolveSide = useCallback(
     async (
       side: "left" | "right",
@@ -194,7 +199,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
       }
       const requestId = `vs_${side}_${Date.now()}`;
       reqRef.current = requestId;
-      const current = side === "left" ? left : right;
+      const current = side === "left" ? leftStateRef.current : rightStateRef.current;
       const profileOverride = current.replayPath === replayPath ? current.profileOverride : null;
 
       setter((prev) => ({
@@ -265,7 +270,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
         }
       }
     },
-    [sharedOszPath, left, right]
+    [sharedOszPath]
   );
 
   const handleCancelResolve = useCallback((side: "left" | "right") => {
@@ -381,9 +386,21 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
   }, [
     backgroundPreset,
     customBgPath,
-    left,
+    left.context,
+    left.manualAvatarPath,
+    left.playstyle,
+    left.replayDateText,
+    left.replayPath,
+    left.selectedSkinName,
+    left.skinFilePath,
     resolution,
-    right,
+    right.context,
+    right.manualAvatarPath,
+    right.playstyle,
+    right.replayDateText,
+    right.replayPath,
+    right.selectedSkinName,
+    right.skinFilePath,
     statsSource
   ]);
 

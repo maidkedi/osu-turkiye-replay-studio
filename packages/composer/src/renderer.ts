@@ -40,15 +40,17 @@ export async function registerAssetsFonts(assetsRoot?: string): Promise<void> {
   const fontsDir = path.join(resolvedRoot, "fonts");
   try {
     await stat(fontsDir);
-    GlobalFonts.loadFontsFromDir(fontsDir);
     const entries = await readdir(fontsDir);
     for (const file of entries) {
       if (!/\.(ttf|otf)$/i.test(file)) continue;
+      const fullPath = path.join(fontsDir, file);
       const stem = path.basename(file, path.extname(file));
       try {
-        GlobalFonts.registerFromPath(path.join(fontsDir, file), stem);
+        // Register using intrinsic family name, plus stem alias when different.
+        GlobalFonts.registerFromPath(fullPath);
+        GlobalFonts.registerFromPath(fullPath, stem);
       } catch {
-        // ignore alias registration failure
+        // ignore registration failure
       }
     }
     loadedFontDirs.add(resolvedRoot);

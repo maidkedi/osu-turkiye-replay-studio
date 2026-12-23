@@ -81,7 +81,11 @@ export function AvatarPicker({
         event.stopPropagation();
         if (!locked) setDragging(true);
       }}
-      onDragLeave={() => setDragging(false)}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setDragging(false);
+        }
+      }}
       onDrop={handleDrop}
       className={`min-w-0 rounded-lg border px-2.5 py-2 transition-colors duration-150 ${
         dragging

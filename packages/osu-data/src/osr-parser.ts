@@ -246,6 +246,11 @@ function writeInt32(target: number[], value: number): void {
   target.push(u & 0xff, (u >>> 8) & 0xff, (u >>> 16) & 0xff, (u >>> 24) & 0xff);
 }
 
+function writeUInt32(target: number[], value: number): void {
+  const u = clampInt(value, 0, 0, 0xffffffff) >>> 0;
+  target.push(u & 0xff, (u >>> 8) & 0xff, (u >>> 16) & 0xff, (u >>> 24) & 0xff);
+}
+
 function writeBigInt64(target: number[], value: bigint): void {
   const masked = value & 0xffffffffffffffffn;
   for (let index = 0; index < 8; index += 1) {
@@ -362,7 +367,7 @@ export function serializeOsrBuffer(
   bytes.push(input.perfect ? 1 : 0);
 
   const modsBitmask = clampInt(input.modsBitmask, 0, 0, 0xffffffff);
-  writeInt32(bytes, modsBitmask);
+  writeUInt32(bytes, modsBitmask);
 
   bytes.push(...encodeOsuString(input.lifeBarGraph));
 

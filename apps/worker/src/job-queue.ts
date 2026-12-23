@@ -191,11 +191,8 @@ export class WorkerJobQueue {
   }
 
   async shutdown(timeoutMs = 5000): Promise<void> {
-    while (this.pendingIds.length > 0) {
-      const id = this.pendingIds.shift();
-      if (id) {
-        this.cancelJob(id);
-      }
+    for (const id of [...this.pendingIds]) {
+      this.cancelJob(id);
     }
     if (this.activeJobId) {
       this.cancelJob(this.activeJobId);
