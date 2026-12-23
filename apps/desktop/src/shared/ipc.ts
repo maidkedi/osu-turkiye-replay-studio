@@ -294,6 +294,39 @@ export interface ShortsExportProgressEvent {
   message: string;
 }
 
+export type DependencyId = "ffmpeg" | "danser" | "py-renderers";
+
+export interface DependencyComponentStatus {
+  id: DependencyId;
+  label: string;
+  description: string;
+  required: boolean;
+  installed: boolean;
+  availableForPlatform: boolean;
+  installedVersion: string | null;
+  targetVersion: string;
+  sizeBytes: number;
+  installPath: string;
+  source: "user_bin" | "bundled" | "missing";
+}
+
+export interface DependenciesStatus {
+  ready: boolean;
+  platformKey: string;
+  binRoot: string;
+  components: DependencyComponentStatus[];
+}
+
+export interface DependencyProgressEvent {
+  componentId: DependencyId;
+  phase: "downloading" | "verifying" | "extracting" | "done" | "error";
+  bytesDownloaded: number;
+  totalBytes: number;
+  speedBps: number;
+  percent: number;
+  message: string;
+}
+
 export interface OsuStudioApi {
   getPathForFile: (file: File) => string;
   bootstrap: {
@@ -379,6 +412,12 @@ export interface OsuStudioApi {
     openFile(options: { title?: string; filters?: DialogFileFilter[]; defaultPath?: string }): Promise<string | null>;
     openDirectory(options?: { title?: string; defaultPath?: string }): Promise<string | null>;
     saveFile(options: { title?: string; defaultPath?: string; filters?: DialogFileFilter[] }): Promise<string | null>;
+  };
+  deps: {
+    status(): Promise<DependenciesStatus>;
+    install(componentIds: DependencyId[]): Promise<DependenciesStatus>;
+    cancel(): Promise<{ ok: boolean }>;
+    onProgress(listener: (event: DependencyProgressEvent) => void): () => void;
   };
 }
 

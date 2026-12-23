@@ -67,6 +67,7 @@ import {
 import { importAvatarImage } from "./avatar-import.js";
 import { extractOszForReplay } from "./osz-extract.js";
 import { RenderJobQueue } from "./job-queue.js";
+import { DependencyManager, type DependencyId } from "./dependency-manager.js";
 import { OsuLogin, osuLoginPath } from "./osu-login.js";
 import {
   buildLiveBootstrapStatus,
@@ -230,6 +231,8 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
     onUpdate: (job: JobRecord) => broadcast("jobs:update", job),
     onLog: (entry: JobLogEntry) => broadcast("jobs:log", entry)
   });
+
+  const depsManager = new DependencyManager();
 
   // ── 1. bootstrap:* ──────────────────────────────────────────────────────
   ipcMain.handle("bootstrap:getStatus", async (): Promise<BootstrapStatus | null> => {
@@ -1289,6 +1292,24 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
       return res;
     }
   );
+
+  // ── 9. deps:* ───────────────────────────────────────────────────────────
+  ipcMain.handle("deps:status", async () => depsManager.status(roots));
+
+  ipcMain.handle("deps:install", async (_event, componentIds: DependencyId[]) => {
+    const updated = await depsManager.install(roots, componentIds, (ev) => {
+      broadcast("deps:progress", ev);
+    });
+    if (roots.isPackaged) {
+      await buildLiveBootstrapStatus(roots).catch(() => {});
+    }
+    return updated;
+  });
+
+  ipcMain.handle("deps:cancel", async () => {
+    depsManager.cancel();
+    return { ok: true };
+  });
 
   return { queue };
 }

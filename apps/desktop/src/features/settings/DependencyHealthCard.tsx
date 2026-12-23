@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { BootstrapStatus } from "@osu-render/contracts";
+import type { DependenciesStatus, DependencyId, DependencyProgressEvent } from "../../shared/ipc";
 import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
+  Download,
   Film,
   Loader2,
   RefreshCw,
@@ -34,17 +36,25 @@ function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
 
 export function DependencyHealthCard() {
   const [status, setStatus] = useState<BootstrapStatus | null>(null);
+  const [depsStatus, setDepsStatus] = useState<DependenciesStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
+  const [installingId, setInstallingId] = useState<DependencyId | null>(null);
+  const [depProgress, setDepProgress] = useState<DependencyProgressEvent | null>(null);
   const [nvencResult, setNvencResult] = useState<NvencResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const unsubRef = useRef<(() => void) | null>(null);
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await window.osuStudio.bootstrap.getStatus();
+      const [data, deps] = await Promise.all([
+        window.osuStudio.bootstrap.getStatus(),
+        window.osuStudio.deps?.status ? window.osuStudio.deps.status().catch(() => null) : Promise.resolve(null)
+      ]);
       setStatus(data);
+      setDepsStatus(deps);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -54,7 +64,35 @@ export function DependencyHealthCard() {
 
   useEffect(() => {
     void loadStatus();
+    return () => {
+      unsubRef.current?.();
+    };
   }, [loadStatus]);
+
+  const handleInstallComponent = async (componentId: DependencyId) => {
+    if (!window.osuStudio.deps?.install) return;
+    setInstallingId(componentId);
+    setDepProgress(null);
+    setError(null);
+    try {
+      unsubRef.current?.();
+      unsubRef.current = window.osuStudio.deps.onProgress((ev) => {
+        if (ev.componentId === componentId) {
+          setDepProgress(ev);
+        }
+      });
+      const updated = await window.osuStudio.deps.install([componentId]);
+      setDepsStatus(updated);
+      const fresh = await window.osuStudio.bootstrap.getStatus().catch(() => null);
+      if (fresh) setStatus(fresh);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      unsubRef.current?.();
+      unsubRef.current = null;
+      setInstallingId(null);
+    }
+  };
 
   const handleVerifyAndTest = async () => {
     setVerifying(true);
@@ -239,6 +277,79 @@ export function DependencyHealthCard() {
                 status?.pyRenderers?.maniaReady ? "Mania ✓" : "Mania ×"
               ].join(" · ")}
             </p>
+          </div>
+        </div>
+      )}
+
+      {depsStatus && (
+        <div className="mt-4 border-t border-[rgba(233,228,218,0.08)] pt-4">
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#E9E4DA]">
+              İsteğe Bağlı Bileşen Yönetimi (Kalıcı Kullanıcı Dizini)
+            </span>
+            <span className="truncate font-mono text-[10px] text-[#6F6B64]" title={depsStatus.binRoot}>
+              {depsStatus.binRoot}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {depsStatus.components.map((comp) => {
+              const busy = installingId === comp.id;
+              return (
+                <div
+                  key={comp.id}
+                  className="flex flex-col justify-between gap-2 rounded-md border border-[rgba(233,228,218,0.08)] bg-[#141619] p-3"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-medium text-[#E9E4DA]">{comp.label}</span>
+                      <StatusBadge ok={comp.installed} label={comp.installed ? comp.installedVersion ?? "Hazır" : "Eksik"} />
+                    </div>
+                    <p className="mt-1 text-[10px] text-[#6F6B64]">
+                      Hedef: {comp.targetVersion}
+                      {comp.sizeBytes > 0 ? ` · ${(comp.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : ""}
+                    </p>
+                  </div>
+                  {busy && depProgress && (
+                    <div>
+                      <div className="flex justify-between text-[10px] text-[#A6A199]">
+                        <span className="truncate">{depProgress.message}</span>
+                        <span className="tabular-nums">%{depProgress.percent}</span>
+                      </div>
+                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#1B1F23]">
+                        <div
+                          className="h-full rounded-full bg-[#E41B42]"
+                          style={{ width: `${Math.min(100, Math.max(0, depProgress.percent))}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={installingId !== null || !comp.availableForPlatform}
+                      onClick={() => void handleInstallComponent(comp.id)}
+                      className="studio-btn-secondary h-7 flex-1 justify-center text-[11px] disabled:opacity-40"
+                    >
+                      {busy ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Download className="h-3 w-3" />
+                      )}
+                      <span>{comp.installed ? "Yeniden İndir / Onar" : "İndir"}</span>
+                    </button>
+                    {busy && (
+                      <button
+                        type="button"
+                        onClick={() => void window.osuStudio.deps.cancel()}
+                        className="studio-btn-ghost h-7 px-2 text-[11px] text-[#E5484D]"
+                      >
+                        İptal
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

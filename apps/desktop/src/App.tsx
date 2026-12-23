@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type { AppSettings, BootstrapStatus } from "@osu-render/contracts";
 import osutrLogo from "./assets/osutr-logo.svg";
-import type { JobRecord } from "./shared/ipc";
+import type { DependenciesStatus, JobRecord } from "./shared/ipc";
 import { DashboardView } from "./features/dashboard/DashboardView";
 import { VersusView } from "./features/versus/VersusView";
 import { ShortsEditorView } from "./features/shorts/ShortsEditorView";
@@ -18,6 +18,7 @@ import { QueuePanel } from "./features/queue/QueuePanel";
 import { TemplateStudioView } from "./features/studio/TemplateStudioView";
 import { SettingsView } from "./features/settings/SettingsView";
 import { UltraSimpleView } from "./features/simple/UltraSimpleView";
+import { DependencySetupModal } from "./features/setup/DependencySetupModal";
 
 type TabId = "dashboard" | "versus" | "shorts" | "queue" | "studio" | "settings";
 
@@ -89,6 +90,8 @@ export function App() {
   const [studioTemplateId, setStudioTemplateId] = useState<string | null>(null);
   const [shortsVideoPath, setShortsVideoPath] = useState<string | null>(null);
   const [bootstrapStatus, setBootstrapStatus] = useState<BootstrapStatus | null>(null);
+  const [depsStatus, setDepsStatus] = useState<DependenciesStatus | null>(null);
+  const [showDepsModal, setShowDepsModal] = useState(false);
   const [activeJobCount, setActiveJobCount] = useState<number>(0);
   const [appSettings, setAppSettings] = useState<AppSettings | null>(null);
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
@@ -112,6 +115,18 @@ export function App() {
       .getStatus()
       .then((status) => setBootstrapStatus(status))
       .catch(() => {});
+
+    if (api.deps?.status) {
+      void api.deps
+        .status()
+        .then((deps) => {
+          setDepsStatus(deps);
+          if (!deps.ready) {
+            setShowDepsModal(true);
+          }
+        })
+        .catch(() => {});
+    }
 
     const updateActiveCount = (jobs: JobRecord[]) => {
       const active = jobs.filter(
@@ -170,13 +185,35 @@ export function App() {
     }
   };
 
+  const handleDepsCompleted = (updated: DependenciesStatus) => {
+    setDepsStatus(updated);
+    setShowDepsModal(false);
+    void window.osuStudio?.bootstrap
+      ?.getStatus()
+      .then((status) => setBootstrapStatus(status))
+      .catch(() => {});
+    void window.osuStudio?.settings
+      ?.get()
+      .then((loaded) => setAppSettings(loaded))
+      .catch(() => {});
+  };
+
   if (appSettings?.ultraSimpleMode) {
     return (
-      <UltraSimpleView
-        initialSettings={appSettings}
-        onExit={handleExitUltraSimple}
-        onSettingsChange={setAppSettings}
-      />
+      <>
+        <UltraSimpleView
+          initialSettings={appSettings}
+          onExit={handleExitUltraSimple}
+          onSettingsChange={setAppSettings}
+        />
+        {showDepsModal && depsStatus && (
+          <DependencySetupModal
+            status={depsStatus}
+            onCompleted={handleDepsCompleted}
+            onClose={depsStatus.ready ? () => setShowDepsModal(false) : undefined}
+          />
+        )}
+      </>
     );
   }
 
@@ -307,6 +344,13 @@ export function App() {
           </TabErrorBoundary>
         </div>
       </main>
+      {showDepsModal && depsStatus && (
+        <DependencySetupModal
+          status={depsStatus}
+          onCompleted={handleDepsCompleted}
+          onClose={depsStatus.ready ? () => setShowDepsModal(false) : undefined}
+        />
+      )}
     </div>
   );
 }

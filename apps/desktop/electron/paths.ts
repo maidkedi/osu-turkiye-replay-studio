@@ -48,6 +48,7 @@ export interface AppRoots {
   cacheRoot: string;
   outputRoot: string;
   binRoot: string;
+  bundledBinRoot: string;
   danserRuntimeDir: string;
   pyRuntimeDir: string;
   pythonBinPath: string;
@@ -214,15 +215,22 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
               : fallbackUserDataDir;
     const assetsRoot = path.join(dataRoot, "assets");
     const workspaceRoot = path.join(dataRoot, "workspace");
-    const binRoot = path.join(runtimeRoot, "bin");
-    const danserRuntimeDir =
-      platform === "linux" ? path.join(workspaceRoot, "danser-runtime") : path.join(binRoot, "danser");
-    const pyRuntimeDir = path.join(binRoot, "py-runtime");
+    const persistentBinRoot = path.join(dataRoot, "bin");
+    const bundledBinRoot = path.join(runtimeRoot, "bin");
+    const binRoot = persistentBinRoot;
+    const danserRuntimeDir = path.join(binRoot, "danser");
+    const pyRuntimeDir =
+      existsSync(path.join(binRoot, "py-runtime")) || !existsSync(path.join(bundledBinRoot, "py-runtime"))
+        ? path.join(binRoot, "py-runtime")
+        : path.join(bundledBinRoot, "py-runtime");
     const pythonBinPath =
       platform === "win32"
         ? path.join(pyRuntimeDir, "python.exe")
         : path.join(pyRuntimeDir, "bin", "python3");
-    const pyRenderersDir = path.join(binRoot, "py-renderers");
+    const pyRenderersDir =
+      existsSync(path.join(binRoot, "py-renderers")) || !existsSync(path.join(bundledBinRoot, "py-renderers"))
+        ? path.join(binRoot, "py-renderers")
+        : path.join(bundledBinRoot, "py-renderers");
     const desktopRoot = options.appPath ?? path.join(resourcesPath, "app.asar");
     const wasmPath = path.join(runtimeRoot, "rosu-pp-202607", "rosu_pp_202607.wasm");
 
@@ -238,6 +246,7 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
       cacheRoot: path.join(workspaceRoot, "cache"),
       outputRoot: path.join(workspaceRoot, "output"),
       binRoot,
+      bundledBinRoot,
       danserRuntimeDir,
       pyRuntimeDir,
       pythonBinPath,
@@ -281,6 +290,7 @@ export function getAppRoots(options: AppRootsOptions = {}): AppRoots {
     cacheRoot: path.join(workspaceRoot, "cache"),
     outputRoot: path.join(workspaceRoot, "output"),
     binRoot,
+    bundledBinRoot: binRoot,
     danserRuntimeDir: path.join(binRoot, "danser"),
     pyRuntimeDir,
     pythonBinPath,
@@ -369,12 +379,16 @@ export async function ensureAppRuntimeLayout(roots: AppRoots): Promise<void> {
   await mkdir(roots.outputRoot, { recursive: true });
 
   if (roots.isPackaged) {
+    await mkdir(roots.binRoot, { recursive: true });
     await copyMissingFilesRecursive(roots.bundledAssetsRoot, roots.assetsRoot);
     await mkdir(path.join(roots.workspaceRoot, "osu", "Songs"), { recursive: true });
     await mkdir(path.join(roots.workspaceRoot, "osu", "Skins"), { recursive: true });
     await mkdir(path.join(roots.workspaceRoot, "osu", "Replays"), { recursive: true });
-    if (process.platform === "linux") {
-      await syncWritableDanserRuntime(path.join(roots.binRoot, "danser"), roots.danserRuntimeDir);
+    // If this is a full offline build with bundled danser under resources/runtime/bin/danser,
+    // copy it into the writable dataRoot/bin/danser so Program Files / AppImage never hits EACCES.
+    const bundledDanserDir = path.join(roots.bundledBinRoot, "danser");
+    if (existsSync(bundledDanserDir)) {
+      await syncWritableDanserRuntime(bundledDanserDir, roots.danserRuntimeDir);
     }
   }
 }
@@ -584,13 +598,22 @@ export function buildDefaultSettings(
 ): AppSettings {
   const isWin = platform === "win32";
   const osuDirs = resolveDefaultOsuDirs(roots.workspaceRoot, platform);
+  const ffmpegExe = isWin ? "ffmpeg.exe" : "ffmpeg";
+  const ffprobeExe = isWin ? "ffprobe.exe" : "ffprobe";
+  const primaryFfmpeg = path.join(roots.binRoot, "ffmpeg", ffmpegExe);
+  const bundledFfmpeg = path.join(roots.bundledBinRoot, "ffmpeg", ffmpegExe);
+  const useBundledFfmpeg = !existsSync(primaryFfmpeg) && existsSync(bundledFfmpeg);
+  const ffmpegDir = useBundledFfmpeg
+    ? path.join(roots.bundledBinRoot, "ffmpeg")
+    : path.join(roots.binRoot, "ffmpeg");
+
   return AppSettingsSchema.parse({
     osuSongsDir: osuDirs.songsDir,
     osuSkinsDir: osuDirs.skinsDir,
     osuReplaysDir: osuDirs.replaysDir,
     danserBinPath: path.join(roots.danserRuntimeDir, isWin ? "danser-cli.exe" : "danser-cli"),
-    ffmpegBinPath: path.join(roots.binRoot, "ffmpeg", isWin ? "ffmpeg.exe" : "ffmpeg"),
-    ffprobeBinPath: path.join(roots.binRoot, "ffmpeg", isWin ? "ffprobe.exe" : "ffprobe"),
+    ffmpegBinPath: path.join(ffmpegDir, ffmpegExe),
+    ffprobeBinPath: path.join(ffmpegDir, ffprobeExe),
     renderConfigPath: path.join(roots.configRoot, "Render.json"),
     pythonBinPath: roots.pythonBinPath,
     pyRenderersDir: roots.pyRenderersDir,
@@ -768,23 +791,42 @@ async function loadSettingsNow(
 
     if (roots.isPackaged) {
       const defaults = buildDefaultSettings(roots);
-      const isReadOnlyLinuxDanser =
-        process.platform === "linux" &&
-        (next.danserBinPath.startsWith("/tmp/.mount_") ||
-          isPathInside(next.danserBinPath, path.join(roots.binRoot, "danser")));
+      const isReadOnlyBundledDanser =
+        next.danserBinPath.startsWith("/tmp/.mount_") ||
+        isPathInside(next.danserBinPath, path.join(roots.bundledBinRoot, "danser"));
+      const migratedDanser =
+        !isReadOnlyBundledDanser && existsSync(next.danserBinPath)
+          ? next.danserBinPath
+          : defaults.danserBinPath;
+      const migratedFfmpeg = existsSync(next.ffmpegBinPath) ? next.ffmpegBinPath : defaults.ffmpegBinPath;
+      const migratedFfprobe = existsSync(next.ffprobeBinPath) ? next.ffprobeBinPath : defaults.ffprobeBinPath;
+      const migratedRenderConfig = existsSync(next.renderConfigPath)
+        ? next.renderConfigPath
+        : defaults.renderConfigPath;
+      const migratedPython =
+        next.pythonBinPath && existsSync(next.pythonBinPath) ? next.pythonBinPath : defaults.pythonBinPath;
+      const migratedPyRenderers =
+        next.pyRenderersDir && existsSync(next.pyRenderersDir) ? next.pyRenderersDir : defaults.pyRenderersDir;
+
+      if (
+        migratedDanser !== next.danserBinPath ||
+        migratedFfmpeg !== next.ffmpegBinPath ||
+        migratedFfprobe !== next.ffprobeBinPath ||
+        migratedRenderConfig !== next.renderConfigPath ||
+        migratedPython !== next.pythonBinPath ||
+        migratedPyRenderers !== next.pyRenderersDir
+      ) {
+        dirty = true;
+      }
+
       next = {
         ...next,
-        danserBinPath:
-          !isReadOnlyLinuxDanser && existsSync(next.danserBinPath)
-            ? next.danserBinPath
-            : defaults.danserBinPath,
-        ffmpegBinPath: existsSync(next.ffmpegBinPath) ? next.ffmpegBinPath : defaults.ffmpegBinPath,
-        ffprobeBinPath: existsSync(next.ffprobeBinPath) ? next.ffprobeBinPath : defaults.ffprobeBinPath,
-        renderConfigPath: existsSync(next.renderConfigPath) ? next.renderConfigPath : defaults.renderConfigPath,
-        pythonBinPath:
-          next.pythonBinPath && existsSync(next.pythonBinPath) ? next.pythonBinPath : defaults.pythonBinPath,
-        pyRenderersDir:
-          next.pyRenderersDir && existsSync(next.pyRenderersDir) ? next.pyRenderersDir : defaults.pyRenderersDir
+        danserBinPath: migratedDanser,
+        ffmpegBinPath: migratedFfmpeg,
+        ffprobeBinPath: migratedFfprobe,
+        renderConfigPath: migratedRenderConfig,
+        pythonBinPath: migratedPython,
+        pyRenderersDir: migratedPyRenderers
       };
     }
 

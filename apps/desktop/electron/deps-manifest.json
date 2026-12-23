@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "components": {
+    "ffmpeg": {
+      "label": "FFmpeg & FFprobe",
+      "description": "Video birleştirme, ses miksajı ve Shorts kesme motoru",
+      "required": true,
+      "version": "9.1",
+      "platforms": {
+        "win32-x64": {
+          "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+          "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+          "sizeBytes": 119467219,
+          "archiveType": "zip",
+          "targetSubdir": "ffmpeg",
+          "extractMode": "ffmpeg_bins",
+          "verifyRelPath": "ffmpeg/ffmpeg.exe"
+        },
+        "linux-x64": {
+          "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-22-12-44/ffmpeg-N-130566-g43ba638651-linux64-gpl.tar.xz",
+          "sha256": "bdd22379cb430020ba15016221fb3f7c38c7a8391fe23cd0f32f6cee5bd0f110",
+          "sizeBytes": 64986968,
+          "archiveType": "tar.xz",
+          "targetSubdir": "ffmpeg",
+          "extractMode": "ffmpeg_bins",
+          "verifyRelPath": "ffmpeg/ffmpeg"
+        }
+      }
+    },
+    "danser": {
+      "label": "danser-go (osu! Standard)",
+      "description": "osu! standard replay video kayıt motoru",
+      "required": true,
+      "version": "0.12.1",
+      "platforms": {
+        "win32-x64": {
+          "url": "https://github.com/Wieku/danser-go/releases/download/0.12.1/danser-0.12.1-win.zip",
+          "sha256": "68b9529ac7a745283d59d26d7fa7178d8b7cccd50d070746791c397b7594da71",
+          "sizeBytes": 34491404,
+          "archiveType": "zip",
+          "targetSubdir": "danser",
+          "extractMode": "danser_flatten",
+          "verifyRelPath": "danser/danser-cli.exe"
+        },
+        "linux-x64": {
+          "url": "https://github.com/Wieku/danser-go/releases/download/0.12.1/danser-0.12.1-linux.zip",
+          "sha256": "b3aa87e9cd2b8697d643c4834dd9b671682cb9800843733122e4dce1ad3794d0",
+          "sizeBytes": 34965732,
+          "archiveType": "zip",
+          "targetSubdir": "danser",
+          "extractMode": "danser_flatten",
+          "verifyRelPath": "danser/danser-cli"
+        }
+      }
+    },
+    "py-renderers": {
+      "label": "Taiko / Catch / Mania Motorları",
+      "description": "Gömülü Python çalışma zamanı ve Taiko, Catch, Mania render motorları",
+      "required": false,
+      "version": "deps-v1",
+      "platforms": {
+        "win32-x64": {
+          "url": "https://github.com/maidkedi/osu-turkiye-replay-studio/releases/download/deps-v1/py-bundle-win32-x64.zip",
+          "sha256": "2c834d7c4c56bb92443f2c574e6c2f388f95c505f358484690b0fb50f3753536",
+          "sizeBytes": 46087441,
+          "archiveType": "zip",
+          "targetSubdir": "",
+          "extractMode": "py_bundle",
+          "verifyRelPath": "py-runtime/python.exe"
+        }
+      }
+    }
+  }
+}

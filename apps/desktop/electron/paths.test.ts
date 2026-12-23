@@ -28,7 +28,8 @@ describe("paths Linux portability", () => {
 
     expect(roots.dataRoot).toBe(expectedBase);
     expect(roots.dataRoot).not.toContain(".mount_Osu");
-    expect(roots.danserRuntimeDir).toBe(path.join(expectedBase, "workspace", "danser-runtime"));
+    expect(roots.binRoot).toBe(path.join(expectedBase, "bin"));
+    expect(roots.danserRuntimeDir).toBe(path.join(expectedBase, "bin", "danser"));
 
     const defaults = buildDefaultSettings(roots, "linux");
     expect(defaults.danserBinPath).toBe(path.join(roots.danserRuntimeDir, "danser-cli"));

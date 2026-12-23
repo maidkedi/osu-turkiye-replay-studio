@@ -3,6 +3,8 @@ import type {
   AssetCategory,
   ComposerExportRequest,
   ComposerPreviewRequest,
+  DependencyId,
+  DependencyProgressEvent,
   DialogFileFilter,
   EnqueueJobPayload,
   EnqueueVersusJobPayload,
@@ -151,6 +153,20 @@ const api: OsuStudioApi = {
       ipcRenderer.invoke("dialog:openDirectory", options),
     saveFile: (options: { title?: string; defaultPath?: string; filters?: DialogFileFilter[] }) =>
       ipcRenderer.invoke("dialog:saveFile", options)
+  },
+
+  deps: {
+    status: () => ipcRenderer.invoke("deps:status"),
+    install: (componentIds: DependencyId[]) => ipcRenderer.invoke("deps:install", componentIds),
+    cancel: () => ipcRenderer.invoke("deps:cancel"),
+    onProgress: (listener: (event: DependencyProgressEvent) => void) => {
+      const wrapped = (_event: IpcRendererEvent, payload: DependencyProgressEvent) =>
+        listener(payload);
+      ipcRenderer.on("deps:progress", wrapped);
+      return () => {
+        ipcRenderer.removeListener("deps:progress", wrapped);
+      };
+    }
   }
 };
 
