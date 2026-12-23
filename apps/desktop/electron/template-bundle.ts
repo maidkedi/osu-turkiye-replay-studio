@@ -306,28 +306,49 @@ function readBundleCore(bundlePath: string): {
   if (!templateEntry) {
     throw new Error(".osutpl paketinde template.json bulunamadı.");
   }
+  if (templateEntry.header && templateEntry.header.size > MAX_ENTRY_BYTES) {
+    throw new Error(".osutpl içindeki template.json boyut sınırını aşıyor.");
+  }
 
-  const templateRaw = templateEntry.getData().toString("utf8");
+  const templateBuf = templateEntry.getData();
+  if (templateBuf.length > MAX_ENTRY_BYTES) {
+    throw new Error(".osutpl içindeki template.json boyut sınırını aşıyor.");
+  }
+  const templateRaw = templateBuf.toString("utf8");
   const template = TemplateSchema.parse(JSON.parse(templateRaw));
 
   const manifestEntry = zip.getEntry("manifest.json");
-  const manifest = manifestEntry
-    ? TemplateBundleManifestSchema.parse(JSON.parse(manifestEntry.getData().toString("utf8")))
-    : TemplateBundleManifestSchema.parse({
-        format: "osutpl",
-        schemaVersion: 1,
-        templateId: template.id,
-        name: template.name ?? template.id,
-        purpose: template.purpose,
-        createdAt: new Date().toISOString(),
-        hasPreview: false,
-        assets: {}
-      });
+  let manifest: TemplateBundleManifest;
+  if (manifestEntry) {
+    if (manifestEntry.header && manifestEntry.header.size > MAX_ENTRY_BYTES) {
+      throw new Error(".osutpl içindeki manifest.json boyut sınırını aşıyor.");
+    }
+    const manifestBuf = manifestEntry.getData();
+    if (manifestBuf.length > MAX_ENTRY_BYTES) {
+      throw new Error(".osutpl içindeki manifest.json boyut sınırını aşıyor.");
+    }
+    manifest = TemplateBundleManifestSchema.parse(JSON.parse(manifestBuf.toString("utf8")));
+  } else {
+    manifest = TemplateBundleManifestSchema.parse({
+      format: "osutpl",
+      schemaVersion: 1,
+      templateId: template.id,
+      name: template.name ?? template.id,
+      purpose: template.purpose,
+      createdAt: new Date().toISOString(),
+      hasPreview: false,
+      assets: {}
+    });
+  }
 
   const previewEntry = zip.getEntry("preview.png");
-  const previewBuf = previewEntry && previewEntry.getData().length <= MAX_ENTRY_BYTES
-    ? previewEntry.getData()
-    : null;
+  let previewBuf: Buffer | null = null;
+  if (previewEntry && (!previewEntry.header || previewEntry.header.size <= MAX_ENTRY_BYTES)) {
+    const candidate = previewEntry.getData();
+    if (candidate.length <= MAX_ENTRY_BYTES) {
+      previewBuf = candidate;
+    }
+  }
 
   return { zip, manifest, template, previewBuf };
 }

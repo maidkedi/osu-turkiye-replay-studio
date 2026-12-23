@@ -479,6 +479,11 @@ export function UltraSimpleView({
           resolution: { width: 1920, height: 1080, fps: 60 }
         });
         const exported = await window.osuStudio.composer.exportVersusThumbnail({ context: vsCtx });
+        if (!exported) {
+          setPhase("idle");
+          setPercent(0);
+          return;
+        }
         const outFolder = exported.filePath.replace(/[\\/][^\\/]+$/, "");
         setOutputDir(outFolder || settingsRef.current.outputDir);
         setPercent(100);

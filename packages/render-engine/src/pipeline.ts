@@ -21,6 +21,7 @@ import { resolveSkinSelection } from "./osk-manager.js";
 import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
 import {
+  clearDanserCredentials,
   scoreboardWarningFromLog,
   syncDanserCredentials,
   type DanserLoginProvider
@@ -170,6 +171,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
   const tempOutputDir = path.join(req.outputDir, `_tmp_${req.jobId.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
   let stagedSongs: Awaited<ReturnType<typeof stageSingleBeatmapSongsDir>> | null = null;
   let patched: Awaited<ReturnType<typeof createPatchedDanserConfig>> | null = null;
+  let credentialsWritten = false;
 
   // ── Preparation + Stages 3–6 wrapped in try/finally for guaranteed cleanup ──
   try {
@@ -220,6 +222,7 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
       getLogin: options.getDanserLogin,
       configs: [patched.rawConfig]
     });
+    credentialsWritten = scoreboard.written;
     if (scoreboard.warning) options.emitter?.emit("job-warning", scoreboard.warning);
 
     emitStage("unpacking_skin", 100, 15, "Skin and config prepared.");
@@ -477,6 +480,9 @@ export async function executeRenderJob(options: ExecuteRenderJobOptions): Promis
 
     return manifest;
   } finally {
+    if (credentialsWritten) {
+      await clearDanserCredentials(path.dirname(settings.danserBinPath)).catch(() => {});
+    }
     await patched?.cleanup();
     await stagedSongs?.cleanup();
     await rm(tempOutputDir, { recursive: true, force: true }).catch(() => {});

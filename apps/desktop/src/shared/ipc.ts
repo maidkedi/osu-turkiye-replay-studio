@@ -319,7 +319,7 @@ export interface OsuStudioApi {
     renderPreview(req: ComposerPreviewRequest): Promise<ComposerPreviewResult>;
     exportImage(req: ComposerExportRequest): Promise<ComposerExportResult>;
     renderVersusPreview(req: VersusPreviewRequest): Promise<ComposerPreviewResult>;
-    exportVersusThumbnail(req: VersusExportThumbnailRequest): Promise<ComposerExportResult>;
+    exportVersusThumbnail(req: VersusExportThumbnailRequest): Promise<ComposerExportResult | null>;
   };
   templates: {
     list(): Promise<TemplateSummary[]>;

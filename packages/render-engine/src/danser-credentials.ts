@@ -31,6 +31,57 @@ export function scoreboardWarningFromLog(line: string): string | null {
   return `Skor tablosu çekilemedi, videoda sadece oyuncunun satırı görünür: ${reason}.`;
 }
 
+const credentialLocks = new Map<string, Promise<unknown>>();
+
+function withCredentialLock<T>(filePath: string, fn: () => Promise<T>): Promise<T> {
+  const key = process.platform === "win32" ? path.resolve(filePath).toLowerCase() : path.resolve(filePath);
+  const prev = credentialLocks.get(key) ?? Promise.resolve();
+  const next = prev.catch(() => {}).then(fn);
+  const tracked = next.finally(() => {
+    if (credentialLocks.get(key) === tracked) {
+      credentialLocks.delete(key);
+    }
+  });
+  credentialLocks.set(key, tracked);
+  return next;
+}
+
+/**
+ * Scrubs secret credentials (tokens and client secret) from danser's credentials.json
+ * after a render finishes so tokens are not left sitting on disk in plaintext.
+ */
+export async function clearDanserCredentials(danserDir: string): Promise<void> {
+  const filePath = path.join(danserDir, "settings", "credentials.json");
+  await withCredentialLock(filePath, async () => {
+    let current: Record<string, unknown>;
+    try {
+      current = JSON.parse(await readFile(filePath, "utf-8")) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (!current.AccessToken && !current.RefreshToken && !current.ClientSecret) {
+      return;
+    }
+    await writeFile(
+      filePath,
+      JSON.stringify(
+        {
+          ClientId: "",
+          ClientSecret: "",
+          AuthType: "ClientCredentials",
+          CallbackPort: current.CallbackPort ?? 8294,
+          AccessToken: "",
+          Expiry: "0001-01-01T00:00:00Z",
+          RefreshToken: ""
+        },
+        null,
+        "\t"
+      ),
+      { encoding: "utf-8", mode: 0o600 }
+    );
+  });
+}
+
 /**
  * Danser fetches the online scoreboard itself and reads its osu! login from
  * settings/credentials.json. The app's settings are the source of truth; this copies them there,
@@ -67,38 +118,40 @@ export async function syncDanserCredentials(options: {
   }
 
   const filePath = path.join(options.danserDir, "settings", "credentials.json");
-  let current: Record<string, unknown> = {};
-  try {
-    current = JSON.parse(await readFile(filePath, "utf-8")) as Record<string, unknown>;
-  } catch {
-    // Missing or unreadable: start from scratch.
-  }
+  return withCredentialLock(filePath, async () => {
+    let current: Record<string, unknown> = {};
+    try {
+      current = JSON.parse(await readFile(filePath, "utf-8")) as Record<string, unknown>;
+    } catch {
+      // Missing or unreadable: start from scratch.
+    }
 
-  const sameApp = current.ClientId === clientId && current.ClientSecret === clientSecret;
-  const upToDate = login
-    ? sameApp && current.AuthType === "AuthorizationCode" && current.AccessToken === login.accessToken
-    : sameApp && current.AuthType === "ClientCredentials"; // keep the token danser has cached
-  if (upToDate) return { written: false, warning };
+    const sameApp = current.ClientId === clientId && current.ClientSecret === clientSecret;
+    const upToDate = login
+      ? sameApp && current.AuthType === "AuthorizationCode" && current.AccessToken === login.accessToken
+      : sameApp && current.AuthType === "ClientCredentials"; // keep the token danser has cached
+    if (upToDate) return warning !== undefined ? { written: false, warning } : { written: false };
 
-  await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(
-    filePath,
-    JSON.stringify(
-      {
-        ClientId: clientId,
-        ClientSecret: clientSecret,
-        AuthType: login ? "AuthorizationCode" : "ClientCredentials",
-        CallbackPort: current.CallbackPort ?? 8294,
-        AccessToken: login?.accessToken ?? "",
-        Expiry: login?.expiry ?? "0001-01-01T00:00:00Z",
-        RefreshToken: login?.refreshToken ?? ""
-      },
-      null,
-      "\t"
-    ),
-    { encoding: "utf-8", mode: 0o600 }
-  );
-  return { written: true, warning };
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(
+      filePath,
+      JSON.stringify(
+        {
+          ClientId: clientId,
+          ClientSecret: clientSecret,
+          AuthType: login ? "AuthorizationCode" : "ClientCredentials",
+          CallbackPort: current.CallbackPort ?? 8294,
+          AccessToken: login?.accessToken ?? "",
+          Expiry: login?.expiry ?? "0001-01-01T00:00:00Z",
+          RefreshToken: login?.refreshToken ?? ""
+        },
+        null,
+        "\t"
+      ),
+      { encoding: "utf-8", mode: 0o600 }
+    );
+    return warning !== undefined ? { written: true, warning } : { written: true };
+  });
 }
 
 const MAX_SCOREBOARD_RETRIES = 3;

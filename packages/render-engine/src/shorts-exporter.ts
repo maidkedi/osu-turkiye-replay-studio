@@ -54,7 +54,7 @@ function runFfmpeg(
 ): Promise<{ code: number; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(ffmpegBinPath, args, {
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["ignore", "ignore", "pipe"],
       windowsHide: true,
       detached: process.platform !== "win32"
     });

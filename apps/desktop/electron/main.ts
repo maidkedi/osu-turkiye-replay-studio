@@ -270,6 +270,23 @@ function createMainWindow(roots: AppRoots): BrowserWindow {
     }
   });
 
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (event, targetUrl) => {
+    const devUrl = !isSmokeTest ? process.env.VITE_DEV_SERVER_URL : undefined;
+    try {
+      const parsed = new URL(targetUrl);
+      if (devUrl) {
+        const devOrigin = new URL(devUrl).origin;
+        if (parsed.origin === devOrigin) return;
+      } else if (parsed.protocol === "file:") {
+        return;
+      }
+    } catch {
+      // deny invalid URLs
+    }
+    event.preventDefault();
+  });
+
   if (isSmokeTest) {
     const safetyTimer = setTimeout(() => {
       console.error("SMOKE_ERROR:Smoke test timed out after 30s");

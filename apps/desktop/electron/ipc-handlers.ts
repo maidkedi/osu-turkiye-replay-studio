@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { BrowserWindow, dialog, ipcMain, safeStorage, shell } from "electron";
 import {
   BootstrapStatusSchema,
   RenderContextSchema,
@@ -210,10 +210,17 @@ export function isAllowedMediaFile(filePath: string): boolean {
 export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } {
   const templatesDir = path.join(roots.assetsRoot, "templates");
 
+  const useSafeStorage = typeof safeStorage?.isEncryptionAvailable === "function" && safeStorage.isEncryptionAvailable();
   const osuLogin = new OsuLogin({
     filePath: osuLoginPath(roots.settingsPath),
     getApi: async () => (await loadSettings(roots)).osuApi,
-    openUrl: (url) => shell.openExternal(url)
+    openUrl: (url) => shell.openExternal(url),
+    ...(useSafeStorage
+      ? {
+          encrypt: (plain: string) => safeStorage.encryptString(plain).toString("base64"),
+          decrypt: (cipher: string) => safeStorage.decryptString(Buffer.from(cipher, "base64"))
+        }
+      : {})
   });
 
   const queue = new RenderJobQueue({
@@ -584,7 +591,7 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
 
   ipcMain.handle(
     "composer:exportVersusThumbnail",
-    async (_event, req: VersusExportThumbnailRequest): Promise<ComposerExportResult> => {
+    async (_event, req: VersusExportThumbnailRequest): Promise<ComposerExportResult | null> => {
       const settings = await loadSettings(roots);
       const context = VersusRenderContextSchema.parse(req.context);
       const composed = await composeVersusThumbnail(context, { assetsRoot: roots.assetsRoot });
@@ -612,7 +619,10 @@ export function registerIpcHandlers(roots: AppRoots): { queue: RenderJobQueue } 
               defaultPath,
               filters: [{ name: "PNG Görsel", extensions: ["png"] }]
             });
-        outputPath = !saved.canceled && saved.filePath ? saved.filePath : defaultPath;
+        if (saved.canceled || !saved.filePath) {
+          return null;
+        }
+        outputPath = saved.filePath;
       } else {
         await mkdir(path.dirname(outputPath), { recursive: true });
       }

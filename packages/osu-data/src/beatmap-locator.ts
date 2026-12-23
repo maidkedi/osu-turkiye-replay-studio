@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import dns from "node:dns";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import AdmZip from "adm-zip";
@@ -202,12 +202,19 @@ async function saveIndex(
   index: Md5Index,
   options: Pick<BeatmapLocatorOptions, "cacheDir" | "indexFilePath">
 ): Promise<void> {
+  let tmpPath: string | null = null;
   try {
     const target = resolveIndexPath(options);
     await mkdir(path.dirname(target), { recursive: true });
+    tmpPath = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
     // Compact JSON keeps multi-thousand-map caches significantly smaller and faster to write.
-    await writeFile(target, JSON.stringify(index), "utf8");
+    await writeFile(tmpPath, JSON.stringify(index), "utf8");
+    await rename(tmpPath, target);
+    tmpPath = null;
   } catch {
+    if (tmpPath) {
+      await rm(tmpPath, { force: true }).catch(() => {});
+    }
     // Caching failures must never break the locator.
   }
 }

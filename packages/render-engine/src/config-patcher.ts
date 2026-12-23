@@ -148,7 +148,7 @@ export async function createPatchedDanserConfig(
   recording.OutputDir = options.tempOutputDir;
   recording.Encoder = encoder;
 
-  // Patch encoder-specific quality settings (use fast intermediate presets unless user overrode Preset)
+  // Patch encoder-specific quality settings (use fast intermediate presets unless user overrode Preset/CQ/CRF)
   if (encoder === "h264_nvenc") {
     const existing = typeof recording.h264_nvenc === "object" && recording.h264_nvenc !== null
       ? recording.h264_nvenc as Record<string, unknown>
@@ -156,7 +156,10 @@ export async function createPatchedDanserConfig(
     const preset = hasOverridePath(options.danserOverrides, ["Recording", "h264_nvenc", "Preset"])
       ? existing.Preset
       : "p4";
-    recording.h264_nvenc = { ...existing, CQ: options.intermediateCq ?? 15, Preset: preset };
+    const cq = hasOverridePath(options.danserOverrides, ["Recording", "h264_nvenc", "CQ"])
+      ? existing.CQ
+      : options.intermediateCq ?? 15;
+    recording.h264_nvenc = { ...existing, CQ: cq, Preset: preset };
   } else {
     const existing = typeof recording.libx264 === "object" && recording.libx264 !== null
       ? recording.libx264 as Record<string, unknown>
@@ -164,7 +167,10 @@ export async function createPatchedDanserConfig(
     const preset = hasOverridePath(options.danserOverrides, ["Recording", "libx264", "Preset"])
       ? existing.Preset
       : "veryfast";
-    recording.libx264 = { ...existing, CRF: options.intermediateCq ?? 14, Preset: preset };
+    const crf = hasOverridePath(options.danserOverrides, ["Recording", "libx264", "CRF"])
+      ? existing.CRF
+      : options.intermediateCq ?? 14;
+    recording.libx264 = { ...existing, CRF: crf, Preset: preset };
   }
 
   // Patch resolution override if provided

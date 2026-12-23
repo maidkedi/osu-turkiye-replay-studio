@@ -12,6 +12,7 @@ import {
 } from "@osu-render/contracts";
 import { composeTemplate, exportImageFormat } from "@osu-render/composer";
 import {
+  loadAppSettings,
   resolveSafeTemplatePath,
   resolveWorkspaceRoot,
   WorkerProfileNameSchema
@@ -318,7 +319,59 @@ export function buildServer(options: WorkerServerOptions = {}): FastifyInstance 
     }
 
     const data = parsed.data;
+    const settings = await loadAppSettings(workspaceRoot, options.settingsPath);
     const allowedTemplateRoots = [assetsRoot, workspaceRoot];
+    const allowedInputRoots = [
+      workspaceRoot,
+      settings.osuSongsDir,
+      settings.osuSkinsDir,
+      settings.osuReplaysDir
+    ];
+    const allowedOutputRoots = [workspaceRoot, settings.outputDir];
+
+    if (!isAllowedWorkerPath(data.replayPath, allowedInputRoots)) {
+      return reply.code(400).send({
+        error: "Invalid path",
+        message: "replayPath must reside inside workspaceRoot or configured osu! directories."
+      });
+    }
+    if (
+      data.osuFilePath !== undefined &&
+      data.osuFilePath !== null &&
+      data.osuFilePath.trim().length > 0 &&
+      !isAllowedWorkerPath(data.osuFilePath, allowedInputRoots)
+    ) {
+      return reply.code(400).send({
+        error: "Invalid path",
+        message: "osuFilePath must reside inside workspaceRoot or configured osu! directories."
+      });
+    }
+    if (
+      data.skinPath !== undefined &&
+      data.skinPath !== null &&
+      data.skinPath.trim().length > 0
+    ) {
+      const skinVal = data.skinPath.trim();
+      const isPlainSkinName =
+        !skinVal.includes("/") &&
+        !skinVal.includes("\\") &&
+        !skinVal.includes("\0") &&
+        skinVal !== "." &&
+        skinVal !== "..";
+      if (!isPlainSkinName && !isAllowedWorkerPath(skinVal, [workspaceRoot, settings.osuSkinsDir])) {
+        return reply.code(400).send({
+          error: "Invalid path",
+          message: "skinPath must be a plain skin name or reside inside workspaceRoot / osuSkinsDir."
+        });
+      }
+    }
+    if (data.outputDir !== undefined && !isAllowedWorkerPath(data.outputDir, allowedOutputRoots)) {
+      return reply.code(400).send({
+        error: "Invalid path",
+        message: "outputDir must reside inside workspaceRoot or configured outputDir."
+      });
+    }
+
     const templateChecks: Array<[string, string | undefined]> = [
       ["hudTemplatePath", data.hudTemplatePath],
       ["thumbnailTemplatePath", data.thumbnailTemplatePath]

@@ -51,14 +51,17 @@ class OsuDbCursor {
 
   public readUleb128(): number {
     let result = 0;
-    let shift = 0;
-    for (let i = 0; i < 6; i += 1) {
+    let multiplier = 1;
+    for (let i = 0; i < 5; i += 1) {
       const byte = this.readUInt8();
-      result |= (byte & 0x7f) << shift;
-      if ((byte & 0x80) === 0) {
-        return result >>> 0;
+      if (i === 4 && (byte & 0xf0) !== 0) {
+        throw new Error(`ULEB128 32-bit overflow in osu!.db at offset ${this.offset - 1}`);
       }
-      shift += 7;
+      result += (byte & 0x7f) * multiplier;
+      if ((byte & 0x80) === 0) {
+        return result;
+      }
+      multiplier *= 128;
     }
     throw new Error(`Invalid ULEB128 in osu!.db at offset ${this.offset}`);
   }

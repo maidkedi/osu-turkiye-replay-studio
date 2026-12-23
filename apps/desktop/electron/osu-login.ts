@@ -22,6 +22,14 @@ export interface OsuLoginOptions {
   openUrl: (url: string) => Promise<unknown>;
   baseUrl?: string;
   port?: number;
+  /** Optional OS-backed encryption (Electron safeStorage) so tokens are not stored in plaintext. */
+  encrypt?: (plain: string) => string;
+  decrypt?: (cipher: string) => string;
+}
+
+interface EncryptedLoginEnvelope {
+  encrypted: true;
+  data: string;
 }
 
 class LoginExpiredError extends Error {}
@@ -55,7 +63,16 @@ export class OsuLogin {
   /** A login belongs to one osu! API app; after the Client ID changes it no longer counts. */
   private async readLogin(clientId: string | undefined): Promise<StoredLogin | null> {
     try {
-      const login = JSON.parse(await readFile(this.options.filePath, "utf8")) as StoredLogin;
+      const raw = JSON.parse(await readFile(this.options.filePath, "utf8")) as
+        | StoredLogin
+        | EncryptedLoginEnvelope;
+      let login: StoredLogin;
+      if ("encrypted" in raw && raw.encrypted === true && typeof raw.data === "string") {
+        if (!this.options.decrypt) return null;
+        login = JSON.parse(this.options.decrypt(raw.data)) as StoredLogin;
+      } else {
+        login = raw as StoredLogin;
+      }
       return login.refreshToken && login.clientId === clientId ? login : null;
     } catch {
       return null;
@@ -88,7 +105,16 @@ export class OsuLogin {
     if (!api) throw new Error("Önce Ayarlar'a osu! API bilgilerini (Client ID / Client Secret) girin.");
     this.cancel();
     const code = await this.waitForCode(api.clientId);
-    await this.store(api, { grant_type: "authorization_code", code, redirect_uri: this.redirectUri });
+    if (this.renewing) {
+      await this.renewing.catch(() => {});
+    }
+    const saving = this.store(api, { grant_type: "authorization_code", code, redirect_uri: this.redirectUri }).finally(
+      () => {
+        if (this.renewing === saving) this.renewing = null;
+      }
+    );
+    this.renewing = saving;
+    await saving;
     return this.status();
   }
 
@@ -122,6 +148,7 @@ export class OsuLogin {
       const finish = (error: Error | null, code = ""): void => {
         clearTimeout(timer);
         if (this.cancelPending === cancel) this.cancelPending = null;
+        server.closeAllConnections?.();
         server.close();
         if (error) reject(error);
         else resolve(code);
@@ -211,7 +238,11 @@ export class OsuLogin {
   }
 
   private async save(login: StoredLogin): Promise<void> {
-    await writeFile(this.options.filePath, JSON.stringify(login, null, 2), { encoding: "utf8", mode: 0o600 });
+    const json = JSON.stringify(login, null, 2);
+    const payload = this.options.encrypt
+      ? JSON.stringify({ encrypted: true, data: this.options.encrypt(json) } satisfies EncryptedLoginEnvelope, null, 2)
+      : json;
+    await writeFile(this.options.filePath, payload, { encoding: "utf8", mode: 0o600 });
   }
 }
 

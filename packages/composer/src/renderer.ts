@@ -66,31 +66,74 @@ async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
+function isPathInsideDir(targetPath: string, rootDir: string): boolean {
+  const resolvedTarget = path.resolve(targetPath);
+  const resolvedRoot = path.resolve(rootDir);
+  if (process.platform === "win32") {
+    const t = resolvedTarget.toLowerCase();
+    const r = resolvedRoot.toLowerCase();
+    return t === r || t.startsWith(r + path.sep);
+  }
+  return resolvedTarget === resolvedRoot || resolvedTarget.startsWith(resolvedRoot + path.sep);
+}
+
 export async function resolveAssetPath(
   rawSrc: string,
   context: RenderContext,
   options: ComposeOptions
 ): Promise<string | null> {
   const resolved = resolveTemplateString(rawSrc, context);
-  if (resolved.text.trim().length === 0) return null;
-
   const candidate = resolved.text.trim();
-  const workspaceRoot = options.workspaceRoot ?? (options.assetsRoot ? path.dirname(options.assetsRoot) : process.cwd());
-  const assetsRoot = options.assetsRoot ?? path.join(workspaceRoot, "assets");
+  if (candidate.length === 0 || candidate.includes("\0")) return null;
 
-  // Absolute path – check as-is
+  const workspaceRoot = path.resolve(
+    options.workspaceRoot ?? (options.assetsRoot ? path.dirname(options.assetsRoot) : process.cwd())
+  );
+  const assetsRoot = path.resolve(options.assetsRoot ?? path.join(workspaceRoot, "assets"));
+
+  // Absolute path – permit only inside assetsRoot/workspaceRoot or explicitly bound context paths.
   if (path.isAbsolute(candidate)) {
-    if (await fileExists(candidate)) return candidate;
+    const resolvedCandidate = path.resolve(candidate);
+    const hasTemplateBinding = rawSrc.includes("{{");
+    const allowedDynamicPaths = [
+      context.player.avatarPath,
+      context.beatmap.backgroundPath
+    ]
+      .filter((p): p is string => typeof p === "string" && p.trim().length > 0)
+      .map((p) => path.resolve(p));
+    const matchesDynamic =
+      hasTemplateBinding &&
+      allowedDynamicPaths.some((allowed) =>
+        process.platform === "win32"
+          ? allowed.toLowerCase() === resolvedCandidate.toLowerCase()
+          : allowed === resolvedCandidate
+      );
+
+    if (
+      !matchesDynamic &&
+      !isPathInsideDir(resolvedCandidate, assetsRoot) &&
+      !isPathInsideDir(resolvedCandidate, workspaceRoot)
+    ) {
+      return null;
+    }
+    if (await fileExists(resolvedCandidate)) return resolvedCandidate;
     return null;
   }
 
-  // Relative to workspaceRoot
-  const fromWorkspace = path.resolve(workspaceRoot, candidate);
-  if (await fileExists(fromWorkspace)) return fromWorkspace;
+  // Reject Windows-style drive paths when running on POSIX.
+  if (path.win32.isAbsolute(candidate)) return null;
 
-  // Relative to assetsRoot
+  // Relative to workspaceRoot (confined)
+  const fromWorkspace = path.resolve(workspaceRoot, candidate);
+  if (isPathInsideDir(fromWorkspace, workspaceRoot) && (await fileExists(fromWorkspace))) {
+    return fromWorkspace;
+  }
+
+  // Relative to assetsRoot (confined)
   const fromAssets = path.resolve(assetsRoot, candidate);
-  if (await fileExists(fromAssets)) return fromAssets;
+  if (isPathInsideDir(fromAssets, assetsRoot) && (await fileExists(fromAssets))) {
+    return fromAssets;
+  }
 
   return null;
 }

@@ -89,16 +89,19 @@ export async function unpackOskSkin(
     await rm(skinDir, { recursive: true, force: true });
   }
 
+  const MAX_OSK_ENTRIES = 4000;
+  const MAX_OSK_ENTRY_BYTES = 64 * 1024 * 1024;
+  const MAX_OSK_TOTAL_BYTES = 512 * 1024 * 1024;
+
   const zip = new AdmZip(buffer);
   const allEntries = zip.getEntries();
 
-  interface ZipEntryInfo {
-    originalName: string;
+  interface ZipEntryMeta {
+    entry: AdmZip.IZipEntry;
     normalizedName: string;
-    data: Buffer;
   }
 
-  const fileEntries: ZipEntryInfo[] = [];
+  const fileEntries: ZipEntryMeta[] = [];
 
   for (const entry of allEntries) {
     if (entry.isDirectory) continue;
@@ -117,10 +120,16 @@ export async function unpackOskSkin(
     if (segments.length === 0 || segments.includes("..")) continue;
     name = segments.join("/");
 
+    if (fileEntries.length >= MAX_OSK_ENTRIES) {
+      throw new Error(`Skin archive exceeds maximum entry limit (${MAX_OSK_ENTRIES}).`);
+    }
+    if (entry.header && entry.header.size > MAX_OSK_ENTRY_BYTES) {
+      throw new Error(`Skin archive entry "${name}" exceeds maximum size limit.`);
+    }
+
     fileEntries.push({
-      originalName: entry.entryName,
-      normalizedName: name,
-      data: entry.getData()
+      entry,
+      normalizedName: name
     });
   }
 
@@ -160,14 +169,24 @@ export async function unpackOskSkin(
     await rm(stagingDir, { recursive: true, force: true });
     await mkdir(stagingDir, { recursive: true });
 
+    let totalExtractedBytes = 0;
     for (const fe of fileEntries) {
       if (fe.normalizedName.length === 0) continue;
 
       const targetPath = safeJoin(stagingDir, ...fe.normalizedName.split("/"));
       if (targetPath === null) continue;
 
+      const data = fe.entry.getData();
+      if (data.length > MAX_OSK_ENTRY_BYTES) {
+        throw new Error(`Skin archive entry "${fe.normalizedName}" exceeds maximum size limit.`);
+      }
+      totalExtractedBytes += data.length;
+      if (totalExtractedBytes > MAX_OSK_TOTAL_BYTES) {
+        throw new Error(`Skin archive exceeds maximum uncompressed size (${MAX_OSK_TOTAL_BYTES} bytes).`);
+      }
+
       await mkdir(path.dirname(targetPath), { recursive: true });
-      await writeFile(targetPath, fe.data);
+      await writeFile(targetPath, data);
     }
 
     if (await isDirectory(skinDir)) {

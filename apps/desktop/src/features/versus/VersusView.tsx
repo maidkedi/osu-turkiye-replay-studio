@@ -441,6 +441,7 @@ export function VersusView({ onNavigateToQueue, onOpenShortsEditor }: VersusView
       const res = await window.osuStudio.composer.exportVersusThumbnail({
         context: versusContext
       });
+      if (!res) return;
       setStatusMessage(`1v1 Thumbnail kaydedildi: ${res.filePath}`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : String(err));

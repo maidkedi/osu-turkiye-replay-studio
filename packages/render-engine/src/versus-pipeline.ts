@@ -29,6 +29,7 @@ import { resolveSkinSelection } from "./osk-manager.js";
 import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
 import {
+  clearDanserCredentials,
   scoreboardWarningFromLog,
   syncDanserCredentials,
   type DanserLoginProvider
@@ -234,6 +235,7 @@ export async function executeVersusRenderJob(
   let stagedSongs: Awaited<ReturnType<typeof stageSingleBeatmapSongsDir>> | null = null;
   let leftPatched: Awaited<ReturnType<typeof createPatchedDanserConfig>> | null = null;
   let rightPatched: Awaited<ReturnType<typeof createPatchedDanserConfig>> | null = null;
+  let credentialsWritten = false;
 
   try {
     await mkdir(tempOutputDir, { recursive: true });
@@ -303,6 +305,7 @@ export async function executeVersusRenderJob(
       getLogin: options.getDanserLogin,
       configs: [leftPatched.rawConfig, rightPatched.rawConfig]
     });
+    credentialsWritten = scoreboard.written;
     if (scoreboard.warning) options.emitter?.emit("job-warning", scoreboard.warning);
 
     emitStage("unpacking_skin", 100, 15, "Skin ve Danser profilleri hazır.");
@@ -566,6 +569,9 @@ export async function executeVersusRenderJob(
     emitStage("completed", 100, 100, "1v1 render tamamlandı!");
     return manifest;
   } finally {
+    if (credentialsWritten) {
+      await clearDanserCredentials(path.dirname(settings.danserBinPath)).catch(() => {});
+    }
     await Promise.allSettled([
       leftPatched?.cleanup() ?? Promise.resolve(),
       rightPatched?.cleanup() ?? Promise.resolve()

@@ -201,19 +201,21 @@ async function runDanserOnce(
     childProcess.stderr.setEncoding("utf8");
 
     childProcess.stdout.on("data", (chunk: string) => {
-      const parts = chunk.split(/\r?\n/);
+      stdoutBuf += chunk;
+      const parts = stdoutBuf.split(/\r\n|\n|\r/);
       // Last element may be incomplete; hold it in buffer.
-      stdoutBuf += parts.pop() ?? "";
+      stdoutBuf = parts.pop() ?? "";
       for (const part of parts) {
-        processLine("stdout", part);
+        if (part.length > 0) processLine("stdout", part);
       }
     });
 
     childProcess.stderr.on("data", (chunk: string) => {
-      const parts = chunk.split(/\r?\n/);
-      stderrBuf += parts.pop() ?? "";
+      stderrBuf += chunk;
+      const parts = stderrBuf.split(/\r\n|\n|\r/);
+      stderrBuf = parts.pop() ?? "";
       for (const part of parts) {
-        processLine("stderr", part);
+        if (part.length > 0) processLine("stderr", part);
       }
     });
 

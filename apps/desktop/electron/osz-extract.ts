@@ -53,11 +53,25 @@ async function unpackOsz(
   const targetDir = path.join(osuSongsDir, `${baseName}_${hash8}`);
   await mkdir(targetDir, { recursive: true });
 
+  const MAX_OSZ_ENTRIES = 2000;
+  const MAX_OSZ_ENTRY_BYTES = 128 * 1024 * 1024;
+  const MAX_OSZ_TOTAL_BYTES = 512 * 1024 * 1024;
+
   const zip = new AdmZip(buf);
   const extractedOsuFiles: string[] = [];
+  let entryCount = 0;
+  let totalUncompressedBytes = 0;
 
   for (const entry of zip.getEntries()) {
     if (entry.isDirectory) continue;
+    entryCount += 1;
+    if (entryCount > MAX_OSZ_ENTRIES) {
+      throw new Error(`.osz arşivi maksimum dosya sınırını (${MAX_OSZ_ENTRIES}) aşıyor.`);
+    }
+    if (entry.header && entry.header.size > MAX_OSZ_ENTRY_BYTES) {
+      throw new Error(`.osz içindeki dosya boyut sınırını aşıyor: ${entry.entryName}`);
+    }
+
     const normalized = entry.entryName.replace(/\\/g, "/").replace(/^\/+/, "");
     const segments = normalized.split("/").filter((s) => s.length > 0 && s !== ".");
     if (segments.length === 0 || segments.includes("..")) continue;
@@ -66,6 +80,13 @@ async function unpackOsz(
     if (!isPathInside(dest, targetDir)) continue;
 
     const data = entry.getData();
+    if (data.length > MAX_OSZ_ENTRY_BYTES) {
+      throw new Error(`.osz içindeki dosya boyut sınırını aşıyor: ${entry.entryName}`);
+    }
+    totalUncompressedBytes += data.length;
+    if (totalUncompressedBytes > MAX_OSZ_TOTAL_BYTES) {
+      throw new Error(".osz arşivi maksimum açılmış boyut sınırını (512 MB) aşıyor.");
+    }
     if (await hasSameContent(dest, data)) {
       // Already unpacked by an earlier import.
     } else {

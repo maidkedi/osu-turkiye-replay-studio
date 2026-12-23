@@ -206,11 +206,9 @@ export function TemplateStudioView({
   const mutateTemplate = useCallback((updater: (prev: Template) => Template) => {
     setTemplate((prev) => {
       if (!prev) return prev;
-      const next = updater(prev);
-      if (next === prev) return prev;
-      setDirty(true);
-      return next;
+      return updater(prev);
     });
+    setDirty(true);
   }, []);
 
   const handleSave = async () => {

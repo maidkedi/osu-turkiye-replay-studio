@@ -320,7 +320,7 @@ describe("@osu-render/worker HTTP API and queue", () => {
     const job1Res = await server.inject({
       method: "POST",
       url: "/api/v1/jobs",
-      payload: { replayPath: "/tmp/replay1.osr", profile: "debian-cpu" }
+      payload: { replayPath: path.join(REPO_ROOT, "workspace", "replay1.osr"), profile: "debian-cpu" }
     });
     expect(job1Res.statusCode).toBe(202);
     const job1 = job1Res.json() as { jobId: string; status: string; createdAt: string };
@@ -328,7 +328,7 @@ describe("@osu-render/worker HTTP API and queue", () => {
     const job2Res = await server.inject({
       method: "POST",
       url: "/api/v1/jobs",
-      payload: { replayPath: "/tmp/replay2.osr", profile: "windows-nvenc" }
+      payload: { replayPath: path.join(REPO_ROOT, "workspace", "replay2.osr"), profile: "windows-nvenc" }
     });
     expect(job2Res.statusCode).toBe(202);
     const job2 = job2Res.json() as { jobId: string; status: string; createdAt: string };
@@ -436,13 +436,18 @@ describe("@osu-render/worker HTTP API and queue", () => {
     await withOptOut.close();
   });
 
-  it("W-2: POST /api/v1/jobs rejects template/overlay/rawVideo paths outside allowed roots", async () => {
+  it("W-2: POST /api/v1/jobs rejects template/overlay/rawVideo/input/output paths outside allowed roots", async () => {
     const server = createServer();
+    const safeReplay = path.join(REPO_ROOT, "workspace", "a.osr");
     const badPayloads = [
-      { replayPath: "C:/replays/a.osr", hudTemplatePath: "/etc/passwd" },
-      { replayPath: "C:/replays/a.osr", thumbnailTemplatePath: "../../../../secret.json" },
-      { replayPath: "C:/replays/a.osr", extraOverlays: ["C:/Windows/System32/evil.json"] },
-      { replayPath: "C:/replays/a.osr", rawVideoOverridePath: "C:/outside/video.mp4" }
+      { replayPath: safeReplay, hudTemplatePath: "/etc/passwd" },
+      { replayPath: safeReplay, thumbnailTemplatePath: "../../../../secret.json" },
+      { replayPath: safeReplay, extraOverlays: ["C:/Windows/System32/evil.json"] },
+      { replayPath: safeReplay, rawVideoOverridePath: "C:/outside/video.mp4" },
+      { replayPath: "C:/outside/evil.osr" },
+      { replayPath: safeReplay, osuFilePath: "../../outside/map.osu" },
+      { replayPath: safeReplay, skinPath: "C:/outside/skin.osk" },
+      { replayPath: safeReplay, outputDir: "C:/outside/output" }
     ];
 
     for (const payload of badPayloads) {
