@@ -26,6 +26,7 @@ import {
   getVersusVideoSlots
 } from "@osu-render/composer";
 import { resolveSkinSelection } from "./osk-manager.js";
+import { introSkipsForBothPlayers } from "./skip-intro.js";
 import { stageSingleBeatmapSongsDir } from "./songs-staging.js";
 import { createPatchedDanserConfig } from "./config-patcher.js";
 import {
@@ -240,9 +241,12 @@ export async function executeVersusRenderJob(
   try {
     await mkdir(tempOutputDir, { recursive: true });
 
+    const osuFilePath =
+      versusContext.left.context.beatmap.osuFilePath ?? versusContext.right.context.beatmap.osuFilePath;
+
     // Stage only this beatmap folder so both danser passes skip scanning thousands of maps.
     stagedSongs = await stageSingleBeatmapSongsDir(
-      versusContext.left.context.beatmap.osuFilePath ?? versusContext.right.context.beatmap.osuFilePath,
+      osuFilePath,
       tempOutputDir,
       settings.osuSongsDir
     );
@@ -274,7 +278,11 @@ export async function executeVersusRenderJob(
         height: slots.left.height,
         fps: req.resolution.fps
       },
-      danserOverrides: deepMergeOverrides(req.danserOverrides, req.leftDanserOverrides)
+      danserOverrides: deepMergeOverrides(
+        deepMergeOverrides(req.danserOverrides, req.leftDanserOverrides),
+        // The right player takes this from the left one, so it turns the skip off for both
+        (await introSkipsForBothPlayers(osuFilePath)) ? undefined : { Gameplay: { AlwaysSkipIntro: false } }
+      )
     });
     const sharedWithLeft = pickSharedSettings(leftPatched.rawConfig);
     rightPatched = await createPatchedDanserConfig({

@@ -32,6 +32,8 @@ import { VersusPlayerSettings } from "../versus/VersusPlayerSettings";
 import { danserDefaults } from "../danser/danser-defaults";
 import { LeaderboardControl } from "../danser/LeaderboardControl";
 import { applyLeaderboardMode, readLeaderboardMode } from "../danser/leaderboard";
+import { SkipIntroControl } from "../danser/SkipIntroControl";
+import { applySkipIntro, readSkipIntro } from "../danser/skip-intro";
 import { countOverrideLeaves } from "../danser/danser-helpers";
 import {
   CursorSizeControl,
@@ -1042,6 +1044,13 @@ export function UltraSimpleView({
                     value={readLeaderboardMode(currentProfile, danserDefaults("solo"))}
                     disabled={isBusy}
                     onChange={(mode) => saveProfile(applyLeaderboardMode(currentProfile, mode))}
+                  />
+                </div>
+                <div className="mt-3">
+                  <SkipIntroControl
+                    value={readSkipIntro(currentProfile, danserDefaults("solo"))}
+                    disabled={isBusy}
+                    onChange={(skip) => saveProfile(applySkipIntro(currentProfile, skip))}
                   />
                 </div>
               </div>
