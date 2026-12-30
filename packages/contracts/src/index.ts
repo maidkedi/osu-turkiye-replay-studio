@@ -681,6 +681,7 @@ export const VERSUS_SHARED_SETTINGS = [
   ["Playfield", "LeadInHold"],
   ["Playfield", "FadeOutTime"],
   ["Playfield", "SeizureWarning"],
+  ["Gameplay", "AlwaysSkipIntro"],
   ["Gameplay", "ShowResultsScreen"],
   ["Gameplay", "ResultsScreenTime"]
 ] as const;

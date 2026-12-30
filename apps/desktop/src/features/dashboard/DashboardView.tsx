@@ -36,6 +36,8 @@ import { DanserSettingsModal } from "../danser/DanserSettingsModal";
 import { danserDefaults } from "../danser/danser-defaults";
 import { LeaderboardControl } from "../danser/LeaderboardControl";
 import { applyLeaderboardMode, readLeaderboardMode } from "../danser/leaderboard";
+import { SkipIntroControl } from "../danser/SkipIntroControl";
+import { applySkipIntro, readSkipIntro } from "../danser/skip-intro";
 import { countOverrideLeaves } from "../danser/danser-helpers";
 import {
   CursorSizeControl,
@@ -1528,6 +1530,13 @@ export function DashboardView({
                   value={readLeaderboardMode(danserOverrides, danserDefaults("solo"))}
                   disabled={!formatGameModeBadge(context.score.gameMode).isStandard}
                   onChange={(mode) => persistSoloProfile(applyLeaderboardMode(danserOverrides, mode))}
+                />
+              </div>
+              <div className="mt-4">
+                <SkipIntroControl
+                  value={readSkipIntro(danserOverrides, danserDefaults("solo"))}
+                  disabled={!formatGameModeBadge(context.score.gameMode).isStandard}
+                  onChange={(skip) => persistSoloProfile(applySkipIntro(danserOverrides, skip))}
                 />
               </div>
             </div>

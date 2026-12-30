@@ -11,6 +11,8 @@ import { CursorSizeControl, applyCursorScale, readCursorScale } from "../danser/
 import { danserDefaults } from "../danser/danser-defaults";
 import { LeaderboardControl } from "../danser/LeaderboardControl";
 import { applyLeaderboardMode, readLeaderboardMode } from "../danser/leaderboard";
+import { SkipIntroControl } from "../danser/SkipIntroControl";
+import { applySkipIntro, readSkipIntro } from "../danser/skip-intro";
 import { versusSideLabel } from "./versus-helpers";
 
 export interface VersusPlayerSettingsProps {
@@ -29,7 +31,7 @@ export function copyToRight(left: Record<string, unknown>, layout: VersusLayout)
   return mode === "custom" ? copy : applyLeaderboardMode(copy, mode);
 }
 
-/** Cursor size and leaderboard for each 1v1 player, saved in that player's own danser profile. */
+/** Cursor size and leaderboard for each 1v1 player, and one intro switch shared by both. */
 export function VersusPlayerSettings({
   profiles,
   layout,
@@ -87,6 +89,14 @@ export function VersusPlayerSettings({
           );
         })}
       </div>
+      {/* One switch for both: the render takes this setting from the left (top) player. */}
+      <SkipIntroControl
+        value={readSkipIntro(resolveVersusProfile(profiles, layout, "left"), danserDefaults(layout, "left"))}
+        disabled={disabled}
+        onChange={(skip) =>
+          onChange((p) => withVersusProfile(p, layout, "left", applySkipIntro(resolveVersusProfile(p, layout, "left"), skip)))
+        }
+      />
       {disabled && disabledReason && <p className="text-[10px] text-[#6F6B64]">{disabledReason}</p>}
     </div>
   );
